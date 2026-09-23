@@ -7,6 +7,7 @@ class BackTest:
 
     def __init__(self):
         print('init!!')
+        self.raw_results = {}
         self.load_data()
 
 
@@ -248,6 +249,10 @@ class BackTest:
                 else:
                     e_date = str(year+period) + '-' + str(e_mon)
 
+                max_available_date = self.result_df['date'].max()  # 실제 보유 데이터의 마지막 날짜
+                if pd.Timestamp(e_date) > max_available_date:
+                    #print(f"SKIP (truncated): start={s_date}, requested_end={e_date}, max_available={max_available_date}")
+                    continue
 
                 base = self.load_data_split(self.result_df, s_date, e_date)
                 base_df = self.logic_base_helper(base)
@@ -262,6 +267,7 @@ class BackTest:
                 base_df['QQQ'] = qqq_df['ER'].values
 
                 last_row = base_df.tail(1)[['date','ER','SPY','QQQ']]
+                last_row['start'] = pd.Timestamp(s_date)
                 ret_df = pd.concat([ret_df, last_row], ignore_index=True)
 
                 #print(last_row)
@@ -269,6 +275,11 @@ class BackTest:
 
         ret_df = ret_df.drop_duplicates(subset=['date'], keep='first', ignore_index=True)
         #print(ret_df)
+
+        #ret_df = ret_df.drop_duplicates(subset=['date'], keep='first', ignore_index=True)
+        ret_df['ex_SPY'] = ret_df['ER'] - ret_df['SPY']
+        ret_df['ex_QQQ'] = ret_df['ER'] - ret_df['QQQ']
+        self.raw_results[period + 1] = ret_df.copy() 
 
         ret_df['vsSPY'] = np.where(ret_df['ER'] > ret_df['SPY'], 1, 0)
         ret_df['vsQQQ'] = np.where(ret_df['ER'] > ret_df['QQQ'], 1, 0)
@@ -297,10 +308,66 @@ class BackTest:
         ret_df = pd.concat([ret_df, pd.DataFrame([mean_row])], ignore_index=True)
         ret_df = pd.concat([ret_df, pd.DataFrame([median_row])], ignore_index=True)
 
+
+        print(ret_df)
+
         print(ret_df.tail(2))
+
+
+        return ret_df.tail(2)
         #self.save(ret_df)
  
 
+    def excess_distribution(self):
+        import matplotlib.pyplot as plt
+
+        rows = []
+        for w, df in sorted(self.raw_results.items()):
+            for col in ['ex_SPY', 'ex_QQQ']:
+                s = df[col].astype(float)
+                rows.append({
+                    'window': w,
+                    'vs': col.replace('ex_', ''),
+                    'n': len(s),
+                    'win_rate': (s > 0).mean(),
+                    'mean': s.mean(),
+                    'median': s.median(),
+                    'p10': s.quantile(0.10),
+                    'p25': s.quantile(0.25),
+                    'p75': s.quantile(0.75),
+                    'p90': s.quantile(0.90),
+                    'min': s.min(),
+                    'max': s.max(),
+                })
+        summary = pd.DataFrame(rows)
+        print(summary.round(3).to_string(index=False))
+        summary.to_excel('excess_summary.xlsx', index=False)
+
+        windows = sorted(self.raw_results.keys())
+
+        # 그래프 1: 윈도우 길이별 초과수익 박스플롯
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+        for ax, col in zip(axes, ['ex_SPY', 'ex_QQQ']):
+            data = [self.raw_results[w][col].astype(float) for w in windows]
+            ax.boxplot(data, labels=windows, showmeans=True)
+            ax.axhline(0, color='red', linewidth=1)
+            ax.set_title(f'Excess return {col}')
+            ax.set_xlabel('window (years)')
+        plt.tight_layout()
+        plt.savefig('excess_boxplot.png')
+
+        # 그래프 2: 시작일별 초과수익 (어느 시기가 결과를 만들었는지)
+        fig, axes = plt.subplots(len(windows), 1, figsize=(12, 2.5 * len(windows)), sharex=True)
+        for ax, w in zip(axes, windows):
+            df = self.raw_results[w]
+            ax.plot(df['start'], df['ex_QQQ'].astype(float), label='vs QQQ')
+            ax.plot(df['start'], df['ex_SPY'].astype(float), label='vs SPY', alpha=0.6)
+            ax.axhline(0, color='red', linewidth=1)
+            ax.set_ylabel(f'{w}y')
+        axes[0].legend()
+        plt.tight_layout()
+        plt.savefig('excess_by_start.png')
+        plt.show()
 
 
     def validation(self):
@@ -338,16 +405,42 @@ class BackTest:
         
 
 
-        #self.val_per_rolling_month(1)
-        #self.val_per_rolling_month(2)
-        #self.val_per_rolling_month(3)
-        #self.val_per_rolling_month(5)
-        #self.val_per_rolling_month(6)
+        df = self.val_per_rolling_month(1)
+
+        df = pd.concat([df, self.val_per_rolling_month(2)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(3)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(4)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(5)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(6)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(7)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(8)], ignore_index=True)
+        df = pd.concat([df, self.val_per_rolling_month(9)], ignore_index=True)
+
+
+        print(df)
+
+        self.excess_distribution()
+        """
+        df = pd.concat([df, val_per_rolling_month(2)], ignore_index=True)
+        df = pd.concat([df, val_per_rolling_month(2)], ignore_index=True)
+        df = pd.concat([df, val_per_rolling_month(2)], ignore_index=True)
+        df = pd.concat([df, val_per_rolling_month(2)], ignore_index=True)
+
+
+
+        self.val_per_rolling_month(10)
+
+
+
+        self.val_per_rolling_month(2)
+        self.val_per_rolling_month(3)
+        self.val_per_rolling_month(4)
+        self.val_per_rolling_month(5)
+        self.val_per_rolling_month(6)
         self.val_per_rolling_month(7)
         self.val_per_rolling_month(8)
         self.val_per_rolling_month(9)
-        self.val_per_rolling_month(10)
-
+        """
 
 
     def save(self, df):
