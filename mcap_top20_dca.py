@@ -8,17 +8,23 @@
 3. 매도 (설정)
    YEAREND_SPY_SELL=True (기본): 연말에 그 종목의 내 수익률이 SPY보다 낮으면 매도 (SELL_BASIS)
       내 수익률 비교 = 그 종목에 넣은 돈을 같은 날 같은 금액으로 SPY에 넣었을 때(그림자 SPY)와 연말 평가금액 비교
+   YEAREND_SPY_SELL=False: 연말 매도 없음 (첫해 상위 N종목을 끝까지 보유하는 기준선)
+   YEAREND_REPLACE=True: 연말에 새 순위 상위 N에서 밀려난 종목만 매도 (순위 교체 기준선)
    WEEKLY_LOSS_SELL=True: 매주 누적 손실이 가장 큰 1종목 매도 (이전 규칙)
 4. 매도 대금은 다음 매수 시점(연말 매도는 다음 해 첫 주)에 보유 종목 전체에 동일 금액으로 매수
-5. 빈 자리는 그 주에 그해 시가총액 순위의 다음 종목으로 채움 (11위, 12위, ...)
-   다음 해 초에는 다시 시가총액 순위 위에서부터 빈 자리를 채움 (판 종목은 건너뜀)
-6. 한 번 판 종목은 다시 편입하지 않음 (ALLOW_READD)
+5. 연초에 시가총액 순위 위에서부터 빈 자리를 채움
+   (주중 채움은 WEEKLY_LOSS_SELL=True 일 때만 일어남)
+6. 판 종목의 재편입
+   ALLOW_READD=True, READD_BAN_YEARS=0 (기본): 연말에 판 종목도 여전히 상위 N위면 다음 해 첫 주에 다시 편입됨.
+      이때 누적 비교(그림자 SPY)는 0에서 새로 시작함
+   READD_BAN_YEARS=1: 판 다음 1년 동안 편입 금지, 그 자리는 다음 순위로 채움
+   ALLOW_READD=False: 한 번 판 종목은 영구 제외
 
 시가총액 순위 (공개 자료)
 - 매년 말 S&P 500 시가총액 상위 20 목록을 공개 자료에서 옮겨 적은 표(TOP20)를 사용
   출처: finhacker.cz "20 Largest S&P 500 Companies by Market Cap (1989–2026)"
   (예: 2010년 말 1위 엑슨모빌 3,687억 달러, 2위 애플 2,959억 달러)
-- t년 초 순위 = t-1년 말 목록. 상위 MAX_HOLDINGS 개 편입, 빈 자리는 21위까지 다음 순위로 채움
+- t년 초 순위 = t-1년 말 목록. 상위 MAX_HOLDINGS 개 편입, 빈 자리는 20위까지 다음 순위로 채움
 - 20위까지만 있으므로, 판 종목이 많아 20위까지 다 쓰면 그해 남은 빈 자리는 다음 해 초까지 비어 있음
 - Alphabet → GOOGL, Berkshire → BRK-B, Facebook/Meta → META
 
@@ -45,6 +51,7 @@ WEEKLY_LOSS_SELL = False    # True: 매주 누적 손실 최하위 1종목 매�
 MIN_PRICE = 5.0
 REFILL = "immediate"
 ALLOW_READD = True
+READD_BAN_YEARS = 0         # 연말에 판 종목을 다시 편입하지 않는 햇수 (0 = 바로 재편입 가능)
 COST_PCT = 0.3
 
 TOP20 = {  # 연말 기준 S&P 500 시가총액 상위 20 (십억 달러). 출처: finhacker.cz '20 Largest S&P 500 Companies by Market Cap'
@@ -79,13 +86,21 @@ TOP20 = {  # 연말 기준 S&P 500 시가총액 상위 20 (십억 달러). 출�
     2023: [('AAPL', 2994.0), ('MSFT', 2795.0), ('GOOGL', 1748.0), ('AMZN', 1570.0), ('NVDA', 1223.0), ('META', 909.63), ('TSLA', 789.9), ('BRK-B', 776.39), ('LLY', 553.37), ('V', 525.22), ('AVGO', 522.56), ('JPM', 491.76), ('UNH', 486.95), ('WMT', 424.43), ('MA', 399.97), ('XOM', 396.21), ('JNJ', 377.32), ('PG', 345.38), ('HD', 344.91), ('COST', 292.9)],
     2024: [('AAPL', 3785.0), ('NVDA', 3289.0), ('MSFT', 3134.0), ('GOOGL', 2317.0), ('AMZN', 2307.0), ('META', 1478.0), ('TSLA', 1296.0), ('AVGO', 1087.0), ('BRK-B', 978.31), ('LLY', 732.87), ('WMT', 725.82), ('JPM', 674.87), ('V', 618.49), ('MA', 483.3), ('XOM', 472.78), ('ORCL', 466.08), ('UNH', 465.54), ('COST', 406.73), ('PG', 394.82), ('HD', 386.41)],
 }
-# 아래는 rank_dca 구조와의 호환용 (사용 안 함)
-YEAREND_SPY_SELL = True     # 연말에 그해 수익률이 그해 SPY보다 낮은 종목 매도
+YEAREND_SPY_SELL = True     # 연말에 SPY보다 못한 종목 매도 (비교 방식은 SELL_BASIS)
+YEAREND_REPLACE = False     # True: 연말에 새 상위 N위 밖으로 밀려난 종목 매도 (YEAREND_SPY_SELL=False 와 함께 사용)
 SELL_BASIS = "my_cum"       # 연말 SPY 비교 방식
 #   "my_year": 그해 내 수익률. 연초 평가금액 + 그해 매수금액으로 같은 날 같은 금액을 SPY에 넣었다고 보고
 #              연말 평가금액을 비교 (종목 < SPY 그림자면 매도)
 #   "my_cum" : 편입 이후 누적 내 수익률. 편입 후 이 종목에 넣은 모든 돈을 같은 날 SPY에 넣었다고 보고 비교
 #   "price"  : 이전 방식. 종목 주가 수익률(전년 말→그해 말) vs SPY 주가 수익률
+TAX = False                 # True: 해외주식 양도세를 매년 말 매도 대금에서 차감 (근사치, 아래 참고)
+TAX_RATE = 0.22             #   지방소득세 포함
+TAX_DEDUCTION_KRW = 2_500_000
+KRW_PER_USD = 1350.0        #   고정 환율 가정. 실제 세금은 결제일 환율로 계산하므로 차이가 남
+#   평균 매입가 기준, 같은 해 손익 통산, 손실 이월 없음. 실제 납부는 다음 해 5월이지만 연말에 낸 것으로 처리.
+#   배당소득세와 상장폐지 종목의 손실 공제는 반영하지 않음
+OUT_TAG = ""                # 결과 CSV 파일 이름 뒤에 붙일 이름
+# 아래는 rank_dca 구조와의 호환용 (사용 안 함)
 CAP_SPLIT = False
 MAX_PRIOR_RETURN = None
 RANK_YEARS = 1
@@ -105,21 +120,42 @@ def year_end_prices(prices):
     return ye
 
 
+def _download(tickers):
+    data = yf.download(tickers, start="1998-11-01", auto_adjust=True, progress=False, threads=True)["Close"]
+    if isinstance(data, pd.Series):
+        data = data.to_frame(tickers[0])
+    return data.reindex(columns=tickers)
+
+
 def download_prices():
-    tickers = sorted({t for lst in TOP20.values() for t, _ in lst if not t.endswith('*')})
+    """가격 캐시. 캐시에 비어 있는 종목(다운로드 실패)은 다시 받고, 끝내 못 받으면 경고"""
+    tickers = sorted({t for lst in TOP20.values() for t, _ in lst if not t.endswith('*')}) + ["SPY"]
+    data = None
     if os.path.exists(PRICE_CACHE):
         cached = pd.read_pickle(PRICE_CACHE)
-        if set(tickers + ["SPY"]) <= set(cached.columns):
+        if len(cached) and cached.index[-1] >= pd.Timestamp(f"{LAST_YEAR}-12-24"):
             print(f"캐시 사용: {PRICE_CACHE}")
-            return cached
-    print(f"다운로드: {len(tickers)}종목 + SPY")
-    data = yf.download(tickers + ["SPY"], start="1998-11-01", auto_adjust=True,
-                       progress=False, threads=True)["Close"]
-    data = data.reindex(columns=tickers + ["SPY"])
-    missing = [t for t in tickers if data[t].dropna().empty]
-    if missing:
-        print("  가격 없음:", missing)
-    data.to_pickle(PRICE_CACHE)
+            data = cached.reindex(columns=tickers)
+    changed = data is None
+    if data is None:
+        print(f"다운로드: {len(tickers) - 1}종목 + SPY")
+        data = _download(tickers)
+    empty = [t for t in tickers if data[t].dropna().empty]
+    if empty:
+        print(f"  가격이 비어 있어 다시 받음: {empty}")
+        for t in empty:
+            got = _download([t])[t].dropna()
+            if len(got):
+                data = data.reindex(data.index.union(got.index))
+                data[t] = got
+                changed = True
+    empty = [t for t in tickers if data[t].dropna().empty]
+    if "SPY" in empty:
+        raise RuntimeError("SPY 가격을 받지 못했습니다. 잠시 뒤 다시 실행하세요.")
+    if empty:
+        print(f"  [경고] 가격 없음: {empty} → 후보에서 빠지므로 다른 실행 결과와 비교하면 안 됨")
+    if changed:
+        data.to_pickle(PRICE_CACHE)
     return data
 
 
@@ -154,6 +190,18 @@ def xirr(dates, flows):
     return mid * 100
 
 
+def max_drawdown(idx):
+    a = np.asarray(idx)
+    return (a / np.maximum.accumulate(a) - 1).min() * 100
+
+
+def liquidation_value(value, basis, half):
+    """마지막에 전부 팔고 양도세까지 낸 뒤 남는 돈 (기본공제 1회 적용)"""
+    net = value * (1 - half)
+    gain = net - basis
+    return net - max(gain - TAX_DEDUCTION_KRW / KRW_PER_USD, 0.0) * TAX_RATE
+
+
 def main():
     D = load()
     prices, filled, ye_sel, ye_full, last_valid, spy, spy_ye = (
@@ -164,6 +212,9 @@ def main():
     spy_u = {}                       # 종목별 그림자 SPY 주식수 (그 종목에 넣은 돈을 SPY에 넣었다면)
     top_list = []
     removed = set()
+    sold_year = {}                   # 연말에 마지막으로 판 해 (READD_BAN_YEARS 용)
+    basis = {}                       # 종목별 매입 원가 (세금 계산용)
+    tax_paid = 0.0
     never = set()                    # 다시 편입하지 않을 종목 (가격 없는 상장폐지 종목)
     dead_lost = {}                   # 상장폐지 종목별 손실 금액
     cash = 0.0
@@ -185,7 +236,8 @@ def main():
         r1 = pd.Series(dict(lst))                         # 시가총액 (십억 달러), 순위 순서 유지
         top_list.append({"year": y, **{f"{k + 1}위": f"{t}({m:.0f})" for k, (t, m) in enumerate(lst[:MAX_HOLDINGS])}})
         ranking = [t for t in keep
-                   if t not in shares and (ALLOW_READD or t not in removed) and t not in never]
+                   if t not in shares and (ALLOW_READD or t not in removed) and t not in never
+                   and not (t in sold_year and y - sold_year[t] <= READD_BAN_YEARS)]
         n_beat_spy = len(r1)
         if y == FIRST_YEAR:
             pass
@@ -220,6 +272,7 @@ def main():
             entry_year[t] = y
             entry_px[t] = ye_full.loc[y - 1, t]
             spy_u[t] = 0.0
+            basis[t] = 0.0
             entries_log.append({"year": y, "ticker": t, "mcap_bn": r1[t], "rank": keep.index(t) + 1, "how": "연초",
                                 "bucket": bucket.get(t, "A")})
 
@@ -233,6 +286,8 @@ def main():
                            for t in H], dtype=float)
         else:
             su = np.array([spy_u.get(t, 0.0) for t in H], dtype=float)
+        bs = np.array([basis.get(t, 0.0) for t in H], dtype=float)
+        gain_year = 0.0                   # 그해 실현 손익
         active = np.ones(len(H), dtype=bool)
         week = days.isocalendar().week.to_numpy()
         n_sold = n_refill = 0
@@ -250,6 +305,8 @@ def main():
                     amt_sold = sh[j] * px[j]
                     cash += amt_sold * (1 - half)
                     sold_amt_year += amt_sold
+                    gain_year += amt_sold * (1 - half) - bs[j]
+                    bs[j] = 0.0
                     sh[j] = 0.0
                     active[j] = False
                     removed.add(H[j])
@@ -267,6 +324,7 @@ def main():
                         sh = np.append(sh, 0.0)
                         e_px = np.append(e_px, col[i])
                         su = np.append(su, 0.0)
+                        bs = np.append(bs, 0.0)
                         active = np.append(active, True)
                         px = P[i]
                         shares[t_new] = 0.0
@@ -284,6 +342,7 @@ def main():
                 if cash > 0 and len(act):
                     sh[act] += cash / len(act) * (1 - half) / px[act]
                     su[act] += cash / len(act) / spy.loc[d]
+                    bs[act] += cash / len(act)
                     cash = 0.0
                 # ---- 2. 주간 적립 ----
                 if len(act):
@@ -295,6 +354,7 @@ def main():
                         tgt = act
                     sh[tgt] += WEEKLY_AMOUNT / len(tgt) * (1 - half) / px[tgt]
                     su[tgt] += WEEKLY_AMOUNT / len(tgt) / spy.loc[d]
+                    bs[tgt] += WEEKLY_AMOUNT / len(tgt)
                     spy_shares += WEEKLY_AMOUNT / spy.loc[d]
                     invested += WEEKLY_AMOUNT
                     flow = WEEKLY_AMOUNT
@@ -321,41 +381,63 @@ def main():
             else:
                 shares[t] = sh[j]
                 spy_u[t] = su[j]
+                basis[t] = bs[j]
         for t in list(shares):
             if last_valid[t] < pd.Timestamp(f"{y}-12-01"):
-                cash += shares.pop(t) * ye_full.loc[y, t] * (1 - half)
+                got = shares.pop(t) * ye_full.loc[y, t] * (1 - half)
+                cash += got
+                gain_year += got - basis.pop(t, 0.0)
                 entry_px.pop(t, None)
                 removed.add(t)
         # 5. 연말: 그해 수익률이 SPY보다 낮으면 매도
         n_ye_sell, ye_sell_amt = 0, 0.0
-        if YEAREND_SPY_SELL:
+        if YEAREND_REPLACE and y in TOP20:                 # 연말 새 순위 (다음 해 초 편입에 쓰는 것과 같은 목록)
+            top_next = [t for t, _ in TOP20[y] if t in ye_full.columns and pd.notna(ye_full.loc[y, t])
+                        and t not in never][:MAX_HOLDINGS]
+        else:
+            top_next = None
+        if YEAREND_SPY_SELL or top_next is not None:
             spy_y = spy_ye.loc[y] / spy_ye.loc[y - 1] - 1
             for t in list(shares):
-                if SELL_BASIS == "price":
+                if t.endswith("*"):                        # 아래에서 0원으로 정리
+                    continue
+                if not YEAREND_SPY_SELL:
+                    lag = False
+                elif SELL_BASIS == "price":
                     start = entry_px[t] if entry_year.get(t) == y else ye_full.loc[y - 1, t]
                     lag = ye_full.loc[y, t] / start - 1 < spy_y
                 else:
                     my_val = shares[t] * ye_full.loc[y, t]
                     shadow = spy_u.get(t, 0.0) * spy_ye.loc[y]
                     lag = shadow > 0 and my_val < shadow
+                if top_next is not None and t not in top_next:
+                    lag = True
                 if lag:
                     amt = shares.pop(t) * ye_full.loc[y, t]
                     cash += amt * (1 - half)
                     ye_sell_amt += amt
+                    gain_year += amt * (1 - half) - basis.pop(t, 0.0)
+                    sold_year[t] = y
                     for dct in (entry_px, bucket, entry_year, spy_u):
                         dct.pop(t, None)
                     removed.add(t)
                     n_ye_sell += 1
         for t in [t for t in shares if t.endswith("*")]:   # 가격 없는 종목: 연말 0원 매도, 재편입 금지
             shares.pop(t)
-            for dct in (entry_px, bucket, entry_year, spy_u):
+            for dct in (entry_px, bucket, entry_year, spy_u, basis):
                 dct.pop(t, None)
             removed.add(t)
             never.add(t)
+        if TAX:                           # 세금은 판 금액보다 클 수 없으므로 현금에서 낼 수 있음
+            tax = min(max(gain_year - TAX_DEDUCTION_KRW / KRW_PER_USD, 0.0) * TAX_RATE, cash)
+            cash -= tax
+            tax_paid += tax
+            if y == LAST_YEAR and prev_val > 0:
+                tw[-1] *= 1 - tax / prev_val
         w = pd.Series({t: shares[t] * ye_full.loc[y, t] for t in shares}, dtype=float)
         wL = sum(v for t, v in w.items() if bucket.get(t) == "L")
         rows.append({"year": y, "후보수": n_beat_spy, "연초편입": len(new), "주간매도": n_sold,
-                     "연말SPY미달매도": n_ye_sell,
+                     "연말매도": n_ye_sell,
                      "주중편입": n_refill, "연말보유": len(shares),
                      "대형/중소": (f"{sum(1 for t in shares if bucket.get(t) == 'L')}/"
                                f"{sum(1 for t in shares if bucket.get(t) == 'S')}") if CAP_SPLIT else "",
@@ -379,18 +461,31 @@ def main():
     print(f"\n===== 시가총액 순위 상위 {MAX_HOLDINGS}종목, 매주 ${WEEKLY_AMOUNT:.0f} {wp}, "
           f"{'매주 손실 최하위 1종목 매도, ' if WEEKLY_LOSS_SELL else ''}"
           f"{('연말 SPY 미달 매도(' + {'my_year': '그해 내 수익률', 'my_cum': '편입 후 누적 내 수익률', 'price': '그해 주가 수익률'}[SELL_BASIS] + '), ') if YEAREND_SPY_SELL else ''}"
+          f"{'연말 상위 N 밖 종목 매도, ' if YEAREND_REPLACE else ''}"
+          f"{'연말 매도 없음, ' if not (YEAREND_SPY_SELL or YEAREND_REPLACE) else ''}"
           f"매도대금 동일 배분, 빈자리 다음 순위로 채움, "
-          f"재편입 {'허용' if ALLOW_READD else '안 함'} =====")
+          f"재편입 {('허용' if READD_BAN_YEARS == 0 else f'{READD_BAN_YEARS}년 금지') if ALLOW_READD else '안 함'}"
+          f"{', 양도세 반영' if TAX else ''} =====")
     print(f"\n[매년 초 기준 시가총액 상위 {MAX_HOLDINGS} (전년도 말, 십억 달러) - 공개 자료]")
     print(pd.DataFrame(top_list).set_index("year").to_string())
     show = df.drop(columns=["보유종목", "대형/중소", "대형비중%", "주간매도", "주중편입", "매도금액"], errors="ignore")
     print("\n" + show.round(1).to_string())
     print(f"\n누적 투입 ${invested:,.0f} → 전략 ${final:,.0f} vs SPY 적립 ${spy_final:,.0f} "
           f"(SPY 대비 {final / spy_final:.2f}배)")
-    print(f"IRR(내 돈 기준): 전략 {xirr(flow_dates + [end_day], flow_amts + [final]):.1f}%  vs  "
-          f"SPY {xirr(flow_dates + [end_day], flow_amts + [spy_final]):.1f}%")
-    print(f"시간가중 연복리:  전략 {(tw[-1] ** (1 / years) - 1) * 100:.1f}%  vs  "
-          f"SPY {(spy_tw[-1] ** (1 / years) - 1) * 100:.1f}%")
+    irr, spy_irr = (xirr(flow_dates + [end_day], flow_amts + [v]) for v in (final, spy_final))
+    twr, spy_twr = ((a[-1] ** (1 / years) - 1) * 100 for a in (tw, spy_tw))
+    mdd, spy_mdd = max_drawdown(tw), max_drawdown(spy_tw)
+    print(f"IRR(내 돈 기준): 전략 {irr:.1f}%  vs  "
+          f"SPY {spy_irr:.1f}%")
+    print(f"시간가중 연복리:  전략 {twr:.1f}%  vs  "
+          f"SPY {spy_twr:.1f}%")
+    print(f"최대 낙폭(일별, 적립 영향 제외): 전략 {mdd:.1f}%  vs  SPY {spy_mdd:.1f}%")
+    after = spy_after = np.nan
+    if TAX:
+        after = liquidation_value(final - cash, sum(basis.get(t, 0.0) for t in shares), half) + cash
+        spy_after = liquidation_value(spy_final, invested, half)
+        print(f"양도세: 운용 중 납부 ${tax_paid:,.0f}. 끝에 전부 팔고 세금까지 낸 금액: 전략 ${after:,.0f} vs "
+              f"SPY ${spy_after:,.0f} (SPY 대비 {after / spy_after:.2f}배)")
     print("\n[연말 보유 종목]")
     for yy, row in df.iterrows():
         print(f"{yy}: {row['보유종목']}")
@@ -405,9 +500,15 @@ def main():
         print(f"\n[가격 없는 상장폐지 종목 손실 처리 (MISSING_MODE='{MISSING_MODE}')] "
               + ", ".join(f"{t} ${v:,.0f}" for t, v in dead_lost.items())
               + f"  합계 ${sum(dead_lost.values()):,.0f}")
-    df.to_csv(f"mcap_top20_yearly_{FIRST_YEAR}_{LAST_YEAR}.csv")
-    el.to_csv(f"mcap_top20_entries_{FIRST_YEAR}_{LAST_YEAR}.csv", index=False)
-    print(f"\n저장: mcap_top20_yearly_{FIRST_YEAR}_{LAST_YEAR}.csv, mcap_top20_entries_{FIRST_YEAR}_{LAST_YEAR}.csv")
+    tag = f"{FIRST_YEAR}_{LAST_YEAR}" + (f"_{OUT_TAG}" if OUT_TAG else "")
+    df.to_csv(f"mcap_top20_yearly_{tag}.csv")
+    el.to_csv(f"mcap_top20_entries_{tag}.csv", index=False)
+    print(f"\n저장: mcap_top20_yearly_{tag}.csv, mcap_top20_entries_{tag}.csv")
+    return {"투입": invested, "최종": final, "SPY적립": spy_final, "SPY대비": final / spy_final,
+            "IRR%": irr, "SPY_IRR%": spy_irr, "TWR%": twr, "SPY_TWR%": spy_twr, "MDD%": mdd, "SPY_MDD%": spy_mdd,
+            "매도수": int(df["연말매도"].sum() + df["주간매도"].sum()), "평균최대비중%": df["최대비중%"].mean(),
+            "납부세금": tax_paid if TAX else np.nan, "세후최종": after, "세후SPY": spy_after,
+            "세후SPY대비": after / spy_after if TAX else np.nan}
 
 
 if __name__ == "__main__":
