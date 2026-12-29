@@ -51,12 +51,16 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 
 ### case
 
-| case | 범위 | 편입 | 매수 | 매도 | 현금 |
-|---|---|---|---|---|---|
-| case1 | A | A | A | A | B |
-| case2 | A | A | B | A | B |
-| case3 | A | A | C | A | B |
-| case4 | A | A | D | A | B |
+| case | 범위 | 편입 | 매수 | 매도 | 매도 방식 | 현금 |
+|---|---|---|---|---|---|---|
+| case1 | A | A | A | A | - | A |
+| case2 | A | A | A | A | - | B |
+| case3 | A | A | B | A | - | A |
+| case4 | A | A | B | A | - | B |
+| case5 | A | A | C | A | - | A |
+| case6 | A | A | C | A | - | B |
+| case7 | A | A | D | A | - | A |
+| case8 | A | A | D | A | - | B |
 
 ### 비용
 
