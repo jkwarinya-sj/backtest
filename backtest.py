@@ -9,11 +9,17 @@
 
 공통
 - 매년 마지막 거래일 시가총액으로 순위를 정하고, 다음 해 말에 다시 정할 때까지 그대로 사용 (미래 정보 없음)
-- 매매는 종가. 소수점 매수 가능. 비용·세금 없음
+- 매매는 종가. 소수점 매수 가능
 - 가격은 yfinance 수정주가 (분할 반영, 배당은 같은 종목에 재투자)
 - 비교: 같은 날 같은 금액을 SPY 에 적립
 - 가격을 구할 수 없는 상장폐지 종목(DELISTED): 폐지일 전까지는 산 금액 그대로 평가하고, 폐지일에 0원 처리
   '폐지 종목 제외'는 이 종목들을 처음부터 편입하지 않은 참고 결과
+
+비용 (대략치. 아래 COST 에서 바꿀 수 있음. SPY 에도 똑같이 적용)
+- 살 때: 매매 수수료 + 환전 비용 / 배당: 미국 원천징수 15% 를 떼고 재투자
+- 끝: 마지막 날 전부 팔아 수수료·환전 비용을 내고, 이익에서 250만원을 뺀 나머지에 양도세 22%
+- 넣지 않은 것: 환율 변동에 따른 손익, 금융소득종합과세, 상장폐지 손실의 공제, 매년 250만원 공제를 나눠 쓰는 절세
+- 하루 수익 차이가 15% 를 넘는 배당은 분사 등으로 보고 과세하지 않음
 
 지표
 - 수익률(IRR)   : 돈을 넣은 시점까지 따진 내 돈 기준 연수익률
@@ -27,10 +33,19 @@ import numpy as np
 import pandas as pd
 
 TABLE = "data/top20_market_cap.csv"
-PRICES = "data/prices.pkl"
+PRICES = "data/prices_raw.pkl"                   # 분할만 반영한 종가와 배당까지 반영한 종가
 WEEKLY = 50.0                                    # 매주 적립 금액 (달러)
 FMT = "{:.2f}".format                            # 화면 출력은 반올림해 소수점 둘째 자리까지
 PERIODS = [(1999, 2025), (2000, 2010), (2011, 2025)]
+
+COST = {
+    "수수료": 0.001,              # 매매 수수료 0.1% (국내 증권사 기본 0.25%, 우대 0.07~0.1%)
+    "환전": 0.001,                # 환전 비용 0.1% (스프레드 약 1%, 우대율 90% 가정)
+    "배당세": 0.15,
+    "양도세": 0.22,               # 지방소득세 포함
+    "양도세공제_원": 2_500_000,
+    "원달러": 1340.0,             # 공제액을 달러로 바꿀 때만 사용
+}
 
 # 거래소에서 사라진 날 (이날부터 0원). 월드컴 외에는 인수·합병이라 실제 주주는 현금이나 주식을 받았음
 DELISTED = {
@@ -95,28 +110,39 @@ BUY = {"A": buy_a, "B": buy_b, "C": buy_c, "D": buy_d}
 
 # ---------------------------------------------------------------- 데이터
 def load_prices(table, refresh=False):
+    """{"세전": 배당 전액 재투자 가격, "세후": 배당세를 떼고 재투자한 가격, "배당": 하루 세후 배당수익률}"""
     import yfinance as yf
     tickers = sorted(set(table["ticker"]) - set(DELISTED)) + ["SPY"]
     start = f"{table['year'].min()}-12-01"
-    px = None
+    raw = None
     if os.path.exists(PRICES) and not refresh:
-        px = pd.read_pickle(PRICES).reindex(columns=tickers)
-        print(f"가격 캐시 사용: {PRICES} (~{px.index[-1].date()})")
-    if px is None:
+        raw = pd.read_pickle(PRICES)
+        print(f"가격 캐시 사용: {PRICES} (~{raw.index[-1].date()})")
+    if raw is None:
         print(f"가격 다운로드: {len(tickers)}종목")
-        px = yf.download(tickers, start=start, auto_adjust=True, progress=False)["Close"].reindex(columns=tickers)
-    for t in [t for t in tickers if px[t].dropna().empty]:        # 실패한 종목은 한 번 더
-        s = yf.Ticker(t).history(start=start, auto_adjust=True)
-        if len(s):
-            s = s["Close"]
-            s.index = s.index.tz_localize(None).normalize()
-            px = px.reindex(px.index.union(s.index))
-            px[t] = s
-    empty = [t for t in tickers if px[t].dropna().empty]
+        raw = yf.download(tickers, start=start, auto_adjust=False, progress=False)[["Close", "Adj Close"]]
+    close, adj = (raw[k].reindex(columns=tickers) for k in ("Close", "Adj Close"))
+    for t in [t for t in tickers if adj[t].dropna().empty]:       # 실패한 종목은 한 번 더
+        h = yf.Ticker(t).history(start=start, auto_adjust=False)
+        if len(h):
+            h.index = h.index.tz_localize(None).normalize()
+            idx = adj.index.union(h.index)
+            close, adj = close.reindex(idx), adj.reindex(idx)
+            close[t], adj[t] = h["Close"], h["Adj Close"]
+    empty = [t for t in tickers if adj[t].dropna().empty]
     if empty:
         raise SystemExit(f"가격을 받지 못한 종목: {empty}. 잠시 뒤 다시 실행하세요.")
-    px.to_pickle(PRICES)
-    return px[px["SPY"].notna()].ffill()
+    pd.concat({"Close": close, "Adj Close": adj}, axis=1).to_pickle(PRICES)
+    keep = adj["SPY"].notna()
+    return price_set(close[keep].ffill(), adj[keep].ffill())
+
+
+def price_set(close, adj):
+    up, total = close / close.shift(1), adj / adj.shift(1)
+    div = (total - up).where(lambda x: x > 1e-5, 0.0)              # 하루 배당수익률 (작은 값은 반올림 오차)
+    taxed = div.where(div <= 0.15, 0.0)
+    net = (total - taxed * COST["배당세"]).fillna(1.0).cumprod()   # 첫날 = 1
+    return {"세전": adj, "세후": net.where(adj.notna()), "배당": div - taxed * COST["배당세"]}
 
 
 # ---------------------------------------------------------------- 시뮬레이션
@@ -128,14 +154,18 @@ def deposits(days):
     return pd.Series(np.where(first, WEEKLY, 0.0), index=days)
 
 
-def run(case, table, px, first, last, skip_delisted=False):
-    """하루씩 진행. 돌려주는 값: 평가금액(적립 후), 적립금, 연말 기록, 종목별 최종 상태"""
+def run(case, table, prices, first, last, skip_delisted=False, cost=False):
+    """하루씩 진행. 돌려주는 값: 평가금액(적립 후), 적립금, 연말 기록, 종목별 최종 상태, 최종 금액"""
+    px = prices["세후" if cost else "세전"]
     px = px[(px.index.year >= first) & (px.index.year <= last)]
     days = px.index
     flow = deposits(days)
     names = [t for t in px.columns if t != "SPY"] + ([] if skip_delisted else list(DELISTED))
     col = {t: j for j, t in enumerate(names)}
     P = px.reindex(columns=names).to_numpy(copy=True)
+    V = prices["배당"].reindex(index=days, columns=names).fillna(0.0).to_numpy()
+    buy_cost = COST["수수료"] + COST["환전"] if cost else 0.0
+    basis = np.zeros(len(names))                     # 세금 계산용 취득가 (넣은 돈 + 재투자한 배당)
     dead_from = {}
     for t, d in DELISTED.items():
         if t in col:
@@ -148,18 +178,21 @@ def run(case, table, px, first, last, skip_delisted=False):
     account, value, rows = set(), np.zeros(len(days)), []
     F, years, stamps = flow.to_numpy(), days.year.to_numpy(), days.to_numpy()
     for i in range(len(days)):
+        if cost and i > 0:
+            basis += units * np.nan_to_num(P[i - 1]) * V[i]
         for j in [j for j in account if j in dead_from and stamps[i] >= dead_from[j]]:   # 매도: 상장폐지
-            units[j] = 0.0
+            units[j] = basis[j] = 0.0
             account.remove(j)
         if i == 0 or years[i] != years[i - 1]:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
             account = ENTER[case["편입"]](account, new)
         if F[i] > 0:                                                                     # 매수
-            for j, money in BUY[case["매수"]](account, F[i], units * P[i], ranked[years[i]]).items():
+            for j, money in BUY[case["매수"]](account, F[i], units * np.nan_to_num(P[i]), ranked[years[i]]).items():
                 if not P[i, j] > 0:
                     raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
-                units[j] += money / P[i, j]
+                units[j] += money * (1 - buy_cost) / P[i, j]
                 paid[j] += money
+                basis[j] += money
         held = np.flatnonzero(units)
         worth = units[held] * P[i, held]
         value[i] = worth.sum()
@@ -172,13 +205,25 @@ def run(case, table, px, first, last, skip_delisted=False):
     hold = hold[hold["넣은돈"] > 0].sort_values("평가금액", ascending=False)
     hold["비중%"] = hold["평가금액"] / hold["평가금액"].sum() * 100
     hold["배수"] = hold["평가금액"] / hold["넣은돈"]
-    return pd.Series(value, index=days), flow, pd.DataFrame(rows).set_index("year"), hold.reset_index(drop=True)
+    final = liquidate(value[-1], basis.sum()) if cost else value[-1]
+    return pd.Series(value, index=days), flow, pd.DataFrame(rows).set_index("year"), hold.reset_index(drop=True), final
 
 
-def spy_run(px, first, last):
-    s = px.loc[(px.index.year >= first) & (px.index.year <= last), "SPY"]
+def liquidate(value, basis):
+    """마지막 날 전부 팔고 비용과 양도세를 낸 뒤 남는 돈"""
+    cash = value * (1 - COST["수수료"] - COST["환전"])
+    return cash - max(cash - basis - COST["양도세공제_원"] / COST["원달러"], 0.0) * COST["양도세"]
+
+
+def spy_run(prices, first, last, cost=False):
+    s = prices["세후" if cost else "세전"]["SPY"]
+    s = s[(s.index.year >= first) & (s.index.year <= last)]
     flow = deposits(s.index)
-    return (flow / s).cumsum() * s, flow
+    value = (flow * (1 - (COST["수수료"] + COST["환전"] if cost else 0.0)) / s).cumsum() * s
+    if not cost:
+        return value, flow, value.iloc[-1]
+    basis = flow.sum() + (value.shift(1) * prices["배당"]["SPY"].reindex(s.index)).iloc[1:].sum()
+    return value, flow, liquidate(value.iloc[-1], basis)
 
 
 # ---------------------------------------------------------------- 지표
@@ -189,21 +234,21 @@ def growth_index(value, flow):
     return g.cumprod()
 
 
-def irr(value, flow):
+def irr(final, flow):
     """매주 넣은 돈이 연 몇 % 로 불어나야 최종 금액이 되는지"""
-    yrs = ((value.index[-1] - value.index).days / 365.25).to_numpy()
+    yrs = ((flow.index[-1] - flow.index).days / 365.25).to_numpy()
     f, lo, hi = flow.to_numpy(), -0.99, 5.0
     for _ in range(200):
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if (f * (1 + mid) ** yrs).sum() < value.iloc[-1] else (lo, mid)
+        lo, hi = (mid, hi) if (f * (1 + mid) ** yrs).sum() < final else (lo, mid)
     return mid * 100
 
 
-def stats(value, flow):
+def stats(value, flow, final):
     idx = growth_index(value, flow)
     years = (idx.index[-1] - idx.index[0]).days / 365.25
     dd = idx / idx.cummax() - 1
-    return dict(invested=flow.sum(), final=value.iloc[-1], irr=irr(value, flow),
+    return dict(invested=flow.sum(), final=final, irr=irr(final, flow),
                 twr=(idx.iloc[-1] ** (1 / years) - 1) * 100, mdd=dd.min() * 100, mdd_date=str(dd.idxmin().date()))
 
 
@@ -236,30 +281,33 @@ def main():
         print(f"\n===== {name} =====")
         for k, v in case.items():
             print(f"  {k} {v}: {RULES[k][v]}")
-        for first, last in PERIODS:
-            sv, sf = spy_run(px, first, last)
-            s = stats(sv, sf)
-            for skip in (False, True):
-                v, f, yearly, hold = run(case, table, px, first, last, skip)
-                r = stats(v, f)
-                summary.append({"case": name, **case, "기간": f"{first}~{last}", "폐지종목": "제외(참고)" if skip else "전액손실",
-                                "수익률%": r["irr"], "최대낙폭%": r["mdd"], "낙폭저점": r["mdd_date"], "시간가중%": r["twr"],
-                                "투입": r["invested"], "최종": r["final"], "SPY수익률%": s["irr"], "SPY최대낙폭%": s["mdd"],
-                                "SPY시간가중%": s["twr"], "SPY최종": s["final"], "SPY대비배수": r["final"] / s["final"]})
-                if (first, last) == PERIODS[0] and not skip:
-                    main_hold = hold
-                    out = yearly
-                    out["수익률%"], out["SPY%"] = by_year(v, f), by_year(sv, sf)
-                    out["누적투입"] = f.cumsum().groupby(f.index.year).last()
-                    out["평가금액"] = v.groupby(v.index.year).last()
-                    out["SPY평가"] = sv.groupby(sv.index.year).last()
-                    curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
+        for cost in (False, True):
+            for first, last in PERIODS:
+                sv, sf, send = spy_run(px, first, last, cost)
+                s = stats(sv, sf, send)
+                for skip in (False, True):
+                    v, f, yearly, hold, end = run(case, table, px, first, last, skip, cost)
+                    r = stats(v, f, end)
+                    summary.append({"case": name, **case, "비용": "반영" if cost else "없음", "기간": f"{first}~{last}",
+                                    "폐지종목": "제외(참고)" if skip else "전액손실",
+                                    "수익률%": r["irr"], "최대낙폭%": r["mdd"], "낙폭저점": r["mdd_date"], "시간가중%": r["twr"],
+                                    "투입": r["invested"], "최종": r["final"], "SPY수익률%": s["irr"], "SPY최대낙폭%": s["mdd"],
+                                    "SPY시간가중%": s["twr"], "SPY최종": s["final"], "SPY대비배수": r["final"] / s["final"]})
+                    if (first, last) == PERIODS[0] and not skip and cost:
+                        main_hold = hold
+                        out = yearly
+                        out["수익률%"], out["SPY%"] = by_year(v, f), by_year(sv, sf)
+                        out["누적투입"] = f.cumsum().groupby(f.index.year).last()
+                        out["평가금액"] = v.groupby(v.index.year).last()
+                        out["SPY평가"] = sv.groupby(sv.index.year).last()
+                        curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
         mine = pd.DataFrame([r for r in summary if r["case"] == name])
-        print("\n[결과]\n" + mine[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종", "SPY대비배수"]]
-              .to_string(index=False, float_format=FMT))
-        print("\n[같은 돈을 SPY 에 적립]\n" + mine[["기간", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
-              .drop_duplicates("기간").to_string(index=False, float_format=FMT))
-        span = f"{PERIODS[0][0]}~{PERIODS[0][1]}, 폐지 종목 전액손실"
+        for label, part in mine.groupby("비용", sort=False):
+            print(f"\n[결과: 비용 {label}]\n" + part[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종",
+                                                 "SPY대비배수"]].to_string(index=False, float_format=FMT))
+            print(f"\n[같은 돈을 SPY 에 적립: 비용 {label}]\n" + part[["기간", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
+                  .drop_duplicates("기간").to_string(index=False, float_format=FMT))
+        span = f"{PERIODS[0][0]}~{PERIODS[0][1]}, 폐지 종목 전액손실, 비용 반영(마지막 매도·양도세 전)"
         print(f"\n[연도별: {span}]\n{out.to_string(float_format=FMT)}")
         print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).to_string(index=False, float_format=FMT)}")
         out.round(2).to_csv(f"results/{name}_yearly.csv", encoding="utf-8-sig")
@@ -276,12 +324,13 @@ def main():
     print("\n저장: results/")
 
     first, last = PERIODS[0]                       # 표에 옮겨 적을 요약 (탭으로 구분되어 시트에 바로 붙여넣기 가능)
-    for r in summary:
-        if r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
-            print(f"\n[{r['case']} 요약: {r['기간']}, 폐지 종목 전액손실]")
-            print("수익률\t최대 낙폭\tSPY\tPASS")
-            print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.2f}%\t{r['SPY수익률%']:.2f}%\t"
-                  f"{'O' if r['수익률%'] > r['SPY수익률%'] else 'X'}")
+    for label in ("없음", "반영"):
+        print(f"\n[요약: 비용 {label}, {first}~{last}, 폐지 종목 전액손실] 줄 순서: {', '.join(names)}")
+        print("수익률\t최대 낙폭\tSPY\tPASS")
+        for r in summary:
+            if r["비용"] == label and r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
+                print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.2f}%\t{r['SPY수익률%']:.2f}%\t"
+                      f"{'O' if r['수익률%'] > r['SPY수익률%'] else 'X'}")
 
 
 if __name__ == "__main__":
