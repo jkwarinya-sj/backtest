@@ -1,0 +1,6 @@
+# 순위 표는 출처(finhacker.cz) 약관상 재배포할 수 없어 저장소에 올리지 않음
+data/
+*.pkl
+__pycache__/
+*.swp
+.env
