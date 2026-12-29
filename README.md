@@ -98,40 +98,40 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case38 | A | A | B | B | A | A |
 | case39 | A | A | A | B | A | B |
 | case40 | A | A | B | B | A | B |
-| case49 | A | B | A | B | A | A |
-| case50 | A | B | B | B | A | A |
-| case51 | A | B | C | B | A | A |
-| case52 | A | B | D | B | A | A |
-| case53 | A | B | A | B | A | B |
-| case54 | A | B | B | B | A | B |
-| case55 | A | B | C | B | A | B |
-| case56 | A | B | D | B | A | B |
-| case57 | A | B | A | B | B | A |
-| case58 | A | B | B | B | B | A |
-| case59 | A | B | C | B | B | A |
-| case60 | A | B | D | B | B | A |
-| case61 | A | B | A | B | B | B |
-| case62 | A | B | B | B | B | B |
-| case63 | A | B | C | B | B | B |
-| case64 | A | B | D | B | B | B |
-| case65 | A | B | A | C | A | A |
-| case66 | A | B | B | C | A | A |
-| case67 | A | B | C | C | A | A |
-| case68 | A | B | D | C | A | A |
-| case69 | A | B | A | C | A | B |
-| case70 | A | B | B | C | A | B |
-| case71 | A | B | C | C | A | B |
-| case72 | A | B | D | C | A | B |
-| case73 | A | B | A | C | B | A |
-| case74 | A | B | B | C | B | A |
-| case75 | A | B | C | C | B | A |
-| case76 | A | B | D | C | B | A |
-| case77 | A | B | A | C | B | B |
-| case78 | A | B | B | C | B | B |
-| case79 | A | B | C | C | B | B |
-| case80 | A | B | D | C | B | B |
+| case41 | A | B | A | B | A | A |
+| case42 | A | B | B | B | A | A |
+| case43 | A | B | C | B | A | A |
+| case44 | A | B | D | B | A | A |
+| case45 | A | B | A | B | A | B |
+| case46 | A | B | B | B | A | B |
+| case47 | A | B | C | B | A | B |
+| case48 | A | B | D | B | A | B |
+| case49 | A | B | A | B | B | A |
+| case50 | A | B | B | B | B | A |
+| case51 | A | B | C | B | B | A |
+| case52 | A | B | D | B | B | A |
+| case53 | A | B | A | B | B | B |
+| case54 | A | B | B | B | B | B |
+| case55 | A | B | C | B | B | B |
+| case56 | A | B | D | B | B | B |
+| case57 | A | B | A | C | A | A |
+| case58 | A | B | B | C | A | A |
+| case59 | A | B | C | C | A | A |
+| case60 | A | B | D | C | A | A |
+| case61 | A | B | A | C | A | B |
+| case62 | A | B | B | C | A | B |
+| case63 | A | B | C | C | A | B |
+| case64 | A | B | D | C | A | B |
+| case65 | A | B | A | C | B | A |
+| case66 | A | B | B | C | B | A |
+| case67 | A | B | C | C | B | A |
+| case68 | A | B | D | C | B | A |
+| case69 | A | B | A | C | B | B |
+| case70 | A | B | B | C | B | B |
+| case71 | A | B | C | C | B | B |
+| case72 | A | B | D | C | B | B |
 
-편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다 (case41~48은 빈 번호).
+편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다.
 
 규칙이 달라도 결과가 같은 조합이 있습니다. 매도 B에서는 편입 A와 B가 같고, 매도 B + 매도 방식 A에서는 매수 A와 C, B와 D가 같습니다.
 
