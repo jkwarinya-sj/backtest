@@ -73,7 +73,8 @@ RULES = {
            "C": "매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
            "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
     "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)",
-           "B": "새 순위에서 범위 밖으로 벗어난 종목 (상장폐지 처리는 A 와 같음)"},
+           "B": "새 순위에서 범위 밖으로 벗어난 종목 (상장폐지 처리는 A 와 같음)",
+           "C": "매년 말 기준, 그 종목에 넣은 돈의 수익이 같은 날 같은 금액을 SPY 에 넣었을 때보다 낮은 종목 (배당 포함, 상장폐지 처리는 A 와 같음)"},
     "매도방식": {"A": "연초 첫 거래일에 대상 종목 모두 매도",
              "B": "매월 첫 거래일에 대상 중 수익률(산 금액 대비 평가금액)이 가장 낮은 1종목 매도"},
     "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
@@ -102,6 +103,14 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case18": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "B", "현금": "B"},
     "case19": {"범위": "A", "편입": "A", "매수": "C", "매도": "B", "매도방식": "B", "현금": "B"},
     "case20": {"범위": "A", "편입": "A", "매수": "D", "매도": "B", "매도방식": "B", "현금": "B"},
+    "case21": {"범위": "A", "편입": "A", "매수": "A", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case22": {"범위": "A", "편입": "A", "매수": "B", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case23": {"범위": "A", "편입": "A", "매수": "C", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case24": {"범위": "A", "편입": "A", "매수": "D", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case25": {"범위": "A", "편입": "A", "매수": "A", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case26": {"범위": "A", "편입": "A", "매수": "B", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case27": {"범위": "A", "편입": "A", "매수": "C", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case28": {"범위": "A", "편입": "A", "매수": "D", "매도": "C", "매도방식": "B", "현금": "A"},
 }
 
 
@@ -140,6 +149,12 @@ def fund(rule, cash):
         return WEEKLY, cash
     used = min(cash, WEEKLY)
     return WEEKLY - used, used
+
+
+def total_return(close, rate):
+    """배당을 받은 날 다시 투자했다고 본 누적 지수 (매도 C 의 비교용)"""
+    up = close[1:] / close[:-1] / (1 - rate[1:])
+    return np.vstack([np.ones(close.shape[1]), np.cumprod(np.where(np.isfinite(up), up, 1.0), axis=0)])
 
 
 def pick_sell(method, targets, gain, new_year, new_month):
@@ -224,6 +239,9 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
         if t in col:
             P[:, col[t]] = 1.0                       # 가격을 1로 두면 산 금액 그대로 평가됨
             dead_from[col[t]] = np.datetime64(d)
+    idx = total_return(P, V)                         # 매도 C: 종목과 SPY 의 배당 포함 지수
+    spy_idx = total_return(px[["SPY"]].to_numpy(), after_tax(prices["배당률"][["SPY"]], cost).reindex(days).fillna(0.0).to_numpy())[:, 0]
+    mine, shadow, targets = np.zeros(len(names)), np.zeros(len(names)), set()      # 그 종목에 넣은 돈 / 같은 돈을 SPY 에 넣은 경우
     top = table[table["rank"] <= TOP_N[case["범위"]]]
     ranked = {y: {col[t]: k for t, k in top.loc[top["year"] == y - 1, ["ticker", "rank"]].itertuples(index=False)
                   if t in col} for y in range(first, last + 1)}                          # {연도: {종목 번호: 순위}}
@@ -234,15 +252,19 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
     for i in range(len(days)):
         div = units * np.nan_to_num(P[i - 1]) * V[i] if i else np.zeros(len(names))      # 오늘 받은 배당 (다음 매수일부터 사용)
         for j in [j for j in account if j in dead_from and stamps[i] >= dead_from[j]]:   # 매도: 상장폐지
-            units[j] = basis[j] = 0.0
+            units[j] = basis[j] = mine[j] = shadow[j] = 0.0
             account.remove(j)
         new_year = i == 0 or years[i] != years[i - 1]
         if new_year:
             realized = n_sell = tax_year = 0.0
-        if case["매도"] == "B":                                                          # 매도
-            targets = [j for j in account if j not in ranked[years[i]]]
+        if case["매도"] != "A":                                                          # 매도
+            if case["매도"] == "B":
+                targets = {j for j in account if j not in ranked[years[i]]}
+            elif new_year and i > 0:                 # 매도 C: 전년도 마지막 종가로 한 번 정하고 1년간 유지
+                targets = {j for j in account if mine[j] * idx[i - 1, j] < shadow[j] * spy_idx[i - 1] * (1 - 1e-12)}
+            targets &= account
             gain = {j: units[j] * P[i, j] / basis[j] - 1 if basis[j] > 0 else 0.0 for j in targets}
-            for j in pick_sell(case["매도방식"], targets, gain, new_year, new_year or months[i] != months[i - 1]):
+            for j in pick_sell(case["매도방식"], set(targets), gain, new_year, new_year or months[i] != months[i - 1]):
                 if j not in dead_from:                                                   # 가격 없는 종목은 0원에 판 것으로 처리
                     got = units[j] * P[i, j] * (1 - fee)
                     if cost:
@@ -252,8 +274,9 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
                         got -= tax
                     cash += got
                     sold[j] += got
-                units[j] = basis[j] = 0.0
+                units[j] = basis[j] = mine[j] = shadow[j] = 0.0
                 account.remove(j)
+                targets.discard(j)                   # 팔고 다시 편입돼도 그해에는 다시 팔지 않음
                 n_sell += 1
         if new_year:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
@@ -269,6 +292,8 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
                 units[j] += money * kept / P[i, j]
                 paid[j] += money
                 basis[j] += money
+                mine[j] += money / idx[i, j]
+                shadow[j] += money / spy_idx[i]
         held = np.flatnonzero(units)
         worth = units[held] * P[i, held]
         cash += div.sum()
