@@ -27,7 +27,7 @@ python check_top20.py
 ```bash
 python backtest.py            # 모든 case
 python backtest.py case1      # 하나만
-python backtest.py B          # 범위 B(Top 15) case 전체 (A 도 가능)
+python backtest.py B          # 범위 B(Top 15) case 전체 (A: Top 20, C: Top 10)
 python backtest.py --refresh  # 가격을 새로 받아 실행
 ```
 
@@ -39,6 +39,7 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 |---|---|---|
 | 범위 | A | Top 20 |
 | | B | Top 15 |
+| | C | Top 10 |
 | 편입 | A | 매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가. 종목 수 상한 없음 |
 | | B | 매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위. 매도 방식 B에서는 매도를 기다리는 종목 수만큼 상한을 넘겨 편입 |
 | 매수 | A | 매주 첫 거래일에 계좌의 모든 종목에 균등 매수 |
@@ -132,7 +133,7 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case71 | A | B | C | C | B | B |
 | case72 | A | B | D | C | B | B |
 
-case73~144는 case1~72와 같은 순서로 범위만 B(Top 15)로 바꾼 것입니다. 번호에서 72를 빼면 짝이 되는 Top 20 case입니다.
+case73~144는 case1~72와 같은 순서로 범위만 B(Top 15)로, case145~216은 C(Top 10)로 바꾼 것입니다. 번호에서 72나 144를 빼면 짝이 되는 Top 20 case입니다.
 
 편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다.
 

@@ -66,7 +66,7 @@ DELISTED = {
 }
 
 RULES = {
-    "범위": {"A": "Top 20", "B": "Top 15"},
+    "범위": {"A": "Top 20", "B": "Top 15", "C": "Top 10"},
     "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지). 종목 수 상한 없음",
            "B": "매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위 (Top 20 이면 20종목). "
                 "매도방식 B 에서는 매도를 기다리는 종목 수만큼 상한을 넘겨 편입"},
@@ -83,7 +83,7 @@ RULES = {
     "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
            "B": "매주 기준금액 한도 안에서 현금을 먼저 쓰고, 모자란 만큼만 새 돈을 넣어 매수 조건대로 매수"},
 }
-TOP_N = {"A": 20, "B": 15}
+TOP_N = {"A": 20, "B": 15, "C": 10}
 
 CASES = {                                        # 매도방식 "-": 해당 없음
     "case1": {"범위": "A", "편입": "A", "매수": "A", "매도": "A", "매도방식": "-", "현금": "A"},
@@ -159,7 +159,8 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case71": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "B", "현금": "B"},
     "case72": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "B", "현금": "B"},
 }
-CASES.update({f"case{72 + i}": {**c, "범위": "B"} for i, c in enumerate(list(CASES.values()), 1)})      # case73~144: 같은 순서로 Top 15
+CASES.update({f"case{72 * k + i}": {**c, "범위": r} for k, r in ((1, "B"), (2, "C"))      # case73~144: 같은 순서로 Top 15, case145~216: Top 10
+              for i, c in enumerate(list(CASES.values())[:72], 1)})
 
 
 # ---------------------------------------------------------------- 규칙
@@ -435,7 +436,7 @@ def by_year(value, flow):
 def main():
     args = sys.argv[1:]
     names = [a for a in args if not a.startswith("-")] or list(CASES)
-    names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A, B: 그 범위 전체
+    names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A, B, C: 그 범위 전체
     unknown = [n for n in names if n not in CASES]
     if unknown:
         raise SystemExit(f"없는 case: {unknown}. 가능한 값: {list(CASES)}")
