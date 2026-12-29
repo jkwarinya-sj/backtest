@@ -73,7 +73,9 @@ RULES = {
     "매수": {"A": "매주 첫 거래일에 계좌의 모든 종목에 균등 매수",
            "B": "매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
            "C": "매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
-           "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
+           "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
+           "E": "매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 1종목 매수 (같으면 시총 순위가 높은 종목)",
+           "F": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 1종목 매수 (같으면 시총 순위가 높은 종목)"},
     "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)",
            "B": "새 순위에서 범위 밖으로 벗어난 종목 (상장폐지 처리는 A 와 같음)",
            "C": "매년 말 기준, 그 종목에 넣은 돈의 수익이 같은 날 같은 금액을 SPY 에 넣었을 때보다 낮은 종목 (배당 포함, 상장폐지 처리는 A 와 같음). "
@@ -161,6 +163,12 @@ CASES = {                                        # 매도방식 "-": 해당 없�
 }
 CASES.update({f"case{72 * k + i}": {**c, "범위": r} for k, r in ((1, "B"), (2, "C"), (3, "D"))      # 같은 순서로 case73~144: Top 15, case145~216: Top 10, case217~288: Top 5
               for i, c in enumerate(list(CASES.values())[:72], 1)})
+# case289~432: 매수 E, F. 범위마다 36개 (289~324: Top 20, 325~360: Top 15, 361~396: Top 10, 397~432: Top 5), 홀수 번호가 E, 짝수 번호가 F
+for _r in TOP_N:
+    for _e, _s, _m in [("A", "A", "-")] + [(e, s, m) for e in "AB" for s in "BC" for m in "AB"]:      # 편입 B + 매도 A 는 제외
+        for _c in "AB":
+            for _b in "EF":
+                CASES[f"case{len(CASES) + 1}"] = {"범위": _r, "편입": _e, "매수": _b, "매도": _s, "매도방식": _m, "현금": _c}
 
 
 # ---------------------------------------------------------------- 규칙
@@ -190,11 +198,19 @@ def buy_c(account, money, worth, rank):
     return {j: money / len(now) for j in now}
 
 
-def buy_d(account, money, worth, rank):
-    return buy_b([j for j in rank if j in account], money, worth, rank)
+def buy_d(account, money, worth, rank, n=5):
+    return buy_b([j for j in rank if j in account], money, worth, rank, n)
 
 
-BUY = {"A": buy_a, "B": buy_b, "C": buy_c, "D": buy_d}
+def buy_e(account, money, worth, rank):
+    return buy_b(account, money, worth, rank, 1)
+
+
+def buy_f(account, money, worth, rank):
+    return buy_d(account, money, worth, rank, 1)
+
+
+BUY = {"A": buy_a, "B": buy_b, "C": buy_c, "D": buy_d, "E": buy_e, "F": buy_f}
 
 
 def fund(rule, cash):
@@ -437,6 +453,8 @@ def main():
     args = sys.argv[1:]
     names = [a for a in args if not a.startswith("-")] or list(CASES)
     names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A~D: 그 범위 전체
+    names = [n for a in names for n in ([f"case{i}" for i in range(int(a.split("-")[0]), int(a.split("-")[1]) + 1)]
+                                        if a.replace("-", "", 1).isdigit() and "-" in a else [a])]      # 289-432: 번호 범위
     unknown = [n for n in names if n not in CASES]
     if unknown:
         raise SystemExit(f"없는 case: {unknown}. 가능한 값: {list(CASES)}")
