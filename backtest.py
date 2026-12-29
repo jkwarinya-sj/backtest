@@ -66,7 +66,7 @@ DELISTED = {
 }
 
 RULES = {
-    "범위": {"A": "Top 20", "B": "Top 15", "C": "Top 10", "D": "Top 5", "E": "Top 3"},
+    "범위": {"A": "Top 20", "B": "Top 15", "C": "Top 10", "D": "Top 5", "E": "Top 3", "F": "Top 7"},
     "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지). 종목 수 상한 없음",
            "B": "매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위 (Top 20 이면 20종목). "
                 "매도방식 B 에서는 매도를 기다리는 종목 수만큼 상한을 넘겨 편입"},
@@ -85,7 +85,7 @@ RULES = {
     "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
            "B": "매주 기준금액 한도 안에서 현금을 먼저 쓰고, 모자란 만큼만 새 돈을 넣어 매수 조건대로 매수"},
 }
-TOP_N = {"A": 20, "B": 15, "C": 10, "D": 5, "E": 3}
+TOP_N = {"A": 20, "B": 15, "C": 10, "D": 5, "E": 3, "F": 7}
 
 CASES = {                                        # 매도방식 "-": 해당 없음
     "case1": {"범위": "A", "편입": "A", "매수": "A", "매도": "A", "매도방식": "-", "현금": "A"},
@@ -169,9 +169,10 @@ for _r in "ABCD":
         for _c in "AB":
             for _b in "EF":
                 CASES[f"case{len(CASES) + 1}"] = {"범위": _r, "편입": _e, "매수": _b, "매도": _s, "매도방식": _m, "현금": _c}
-# case433~540: Top 3. 433~504 는 case1~72, 505~540 은 case289~324 와 같은 순서
-for _c in [c for c in CASES.values() if c["범위"] == "A"]:
-    CASES[f"case{len(CASES) + 1}"] = {**_c, "범위": "E"}
+# case433~540: Top 3, case541~648: Top 7. 각각 앞 72개는 case1~72, 뒤 36개는 case289~324 와 같은 순서
+for _r in "EF":
+    for _c in [c for c in CASES.values() if c["범위"] == "A"]:
+        CASES[f"case{len(CASES) + 1}"] = {**_c, "범위": _r}
 
 
 # ---------------------------------------------------------------- 규칙
@@ -455,7 +456,7 @@ def by_year(value, flow):
 def main():
     args = sys.argv[1:]
     names = [a for a in args if not a.startswith("-")] or list(CASES)
-    names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A~E: 그 범위 전체
+    names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A~F: 그 범위 전체
     names = [n for a in names for n in ([f"case{i}" for i in range(int(a.split("-")[0]), int(a.split("-")[1]) + 1)]
                                         if a.replace("-", "", 1).isdigit() and "-" in a else [a])]      # 289-432: 번호 범위
     unknown = [n for n in names if n not in CASES]
