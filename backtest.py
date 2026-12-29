@@ -67,7 +67,8 @@ DELISTED = {
 
 RULES = {
     "범위": {"A": "Top 20", "B": "Top 15"},
-    "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지)"},
+    "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지). 종목 수 상한 없음",
+           "B": "매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위 (Top 20 이면 20종목)"},
     "매수": {"A": "매주 첫 거래일에 계좌의 모든 종목에 균등 매수",
            "B": "매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
            "C": "매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
@@ -115,9 +116,14 @@ CASES = {                                        # 매도방식 "-": 해당 없�
 
 
 # ---------------------------------------------------------------- 규칙
-def enter_a(account, ranked):
-    """편입 A"""
-    return account | ranked
+# 편입 규칙은 편입 뒤의 계좌를 돌려줌. new: 범위 안이고 살 수 있는 종목, rank: 올해 시총 순위, limit: 범위의 종목 수
+def enter_a(account, new, rank, limit):
+    return account | new
+
+
+def enter_b(account, new, rank, limit):
+    room = max(limit - len(account), 0)
+    return account | set(sorted(new - account, key=rank.get)[:room])
 
 
 # 매수 규칙은 {종목 번호: 금액} 을 돌려줌. worth: 그날 종가로 계산한 종목별 평가금액, rank: 올해 시총 순위(범위 밖은 999)
@@ -130,7 +136,7 @@ def buy_b(account, money, worth, rank, n=5):
     return {j: money / len(low) for j in low}
 
 
-ENTER = {"A": enter_a}
+ENTER = {"A": enter_a, "B": enter_b}
 def buy_c(account, money, worth, rank):
     now = [j for j in rank if j in account]
     return {j: money / len(now) for j in now}
@@ -280,7 +286,7 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
                 n_sell += 1
         if new_year:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
-            account = ENTER[case["편입"]](account, new)
+            account = ENTER[case["편입"]](account, new, ranked[years[i]], TOP_N[case["범위"]])
         if buying[i]:                                                                    # 매수
             new, used = fund(case["현금"], cash)
             cash -= used
