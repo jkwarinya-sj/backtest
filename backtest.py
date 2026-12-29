@@ -1,26 +1,24 @@
 """
-시가총액 상위 종목 백테스트: case 를 하나씩 추가하며 같은 조건으로 비교
+미국 시가총액 상위 종목 백테스트
 
   python backtest.py            # 모든 case 실행
   python backtest.py case1      # 하나만 실행
   python backtest.py --refresh  # 가격을 새로 받아 실행
 
-공통 조건
-- 순위: 전년도 마지막 거래일 순위(data/top20_market_cap.csv)를 그해에 사용 → 미래 정보를 쓰지 않음
-- 적립: 매주 첫 거래일 종가에 WEEKLY 달러를 그때 보유 종목에 비중대로 나눠 매수
-- 교체: 매년 첫 거래일 종가에 전부 팔고 그해 종목을 비중대로 다시 매수
-- 가격: yfinance 수정주가 (배당 재투자, 분할 반영). 매매 비용과 세금은 반영하지 않음
+규칙을 범위 / 편입 / 매수 / 매도 로 나누고, case 는 그 조합으로 정의한다. 규칙 설명은 아래 RULES 참고.
+
+공통
+- 매년 마지막 거래일 시가총액으로 순위를 정하고, 다음 해 말에 다시 정할 때까지 그대로 사용 (미래 정보 없음)
+- 매매는 종가. 소수점 매수 가능. 비용·세금 없음
+- 가격은 yfinance 수정주가 (분할 반영, 배당은 같은 종목에 재투자)
 - 비교: 같은 날 같은 금액을 SPY 에 적립
-- 상장폐지로 가격이 없는 종목은 두 가지로 계산해 범위로 봄
-    제외    : 그 종목을 빼고 나머지로 비중을 맞춤 (낙관적)
-    전액손실: 그 종목에 넣은 돈을 사자마자 전부 잃음 (비관적)
+- 가격을 구할 수 없는 상장폐지 종목(DELISTED): 폐지일 전까지는 산 금액 그대로 평가하고, 폐지일에 0원 처리
+  '폐지 종목 제외'는 이 종목들을 처음부터 편입하지 않은 참고 결과
 
 지표
-- 연수익률(IRR) : 돈을 넣은 시점까지 따진 내 돈 기준 수익률. 적립식의 대표 지표
-- 시간가중(TWR) : 적립 영향을 뺀 운용 수익률. 처음에 한 번에 넣었을 때의 수익률과 같은 뜻
+- 수익률(IRR)   : 돈을 넣은 시점까지 따진 내 돈 기준 연수익률
+- 시간가중(TWR) : 적립 영향을 뺀 연수익률
 - 최대 낙폭     : 적립금을 뺀 일별 수익률로 계산 (새 돈이 들어와 낙폭이 가려지는 것을 막음)
-
-결과: results/summary.csv, results/<case>_yearly.csv, results/<case>_equity.csv
 """
 import os
 import sys
@@ -32,25 +30,52 @@ TABLE = "data/top20_market_cap.csv"
 PRICES = "data/prices.pkl"
 WEEKLY = 50.0                                    # 매주 적립 금액 (달러)
 PERIODS = [(1999, 2025), (2000, 2010), (2011, 2025)]
-DELISTED_MODES = ["제외", "전액손실"]
 
-
-# ---------------------------------------------------------------- 비중
-def equal_weight(members):
-    return pd.Series(1 / len(members), index=members["ticker"])
-
-
-# ---------------------------------------------------------------- case 정의
-CASES = {
-    "case1": dict(범위="top20", 매수조건="매년 모두 교체", 매도조건="매년 모두 교체", 비중="동일 비중",
-                  top_n=20, weight=equal_weight),
+# 거래소에서 사라진 날 (이날부터 0원). 월드컴 외에는 인수·합병이라 실제 주주는 현금이나 주식을 받았음
+DELISTED = {
+    "WCOM": "2002-07-30",     # 파산, 나스닥 상장폐지
+    "RDS": "2005-07-20",      # 로열더치셸로 통합
+    "T_OLD": "2005-11-18",    # SBC 가 인수 (현 AT&T)
+    "LU": "2006-11-30",       # 알카텔과 합병
+    "DELL": "2013-10-29",     # 비상장 전환
+    "TYC": "2016-09-02",      # 존슨컨트롤스와 합병
+    "EMC": "2016-09-07",      # 델이 인수
+    "AOL": "2018-06-14",      # AOL 타임워너 → 타임워너, AT&T 가 인수
 }
+
+RULES = {
+    "범위": {"A": "Top 20", "B": "Top 15"},
+    "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지)"},
+    "매수": {"A": "매주 첫 거래일에 50달러를 계좌의 모든 종목에 균등 매수"},
+    "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)"},
+}
+TOP_N = {"A": 20, "B": 15}
+
+CASES = {
+    "case1": {"범위": "A", "편입": "A", "매수": "A", "매도": "A"},
+}
+
+
+# ---------------------------------------------------------------- 규칙
+def enter_a(account, ranked):
+    """편입 A"""
+    return account | ranked
+
+
+def buy_a(account, money):
+    """매수 A: {종목 번호: 금액}"""
+    return {j: money / len(account) for j in account}
+
+
+ENTER = {"A": enter_a}
+BUY = {"A": buy_a}
+# 매도 A 는 상장폐지 처리뿐이라 run() 안에서 공통으로 처리
 
 
 # ---------------------------------------------------------------- 데이터
 def load_prices(table, refresh=False):
     import yfinance as yf
-    tickers = sorted(table.loc[table["delisted"] == 0, "ticker"].unique()) + ["SPY"]
+    tickers = sorted(set(table["ticker"]) - set(DELISTED)) + ["SPY"]
     start = f"{table['year'].min()}-12-01"
     px = None
     if os.path.exists(PRICES) and not refresh:
@@ -73,42 +98,59 @@ def load_prices(table, refresh=False):
     return px[px["SPY"].notna()].ffill()
 
 
-# ---------------------------------------------------------------- 계산
+# ---------------------------------------------------------------- 시뮬레이션
 def deposits(days):
-    """날짜별 적립 금액. 시작일과 매주 첫 거래일에 WEEKLY"""
+    """날짜별 적립 금액. 시뮬레이션 첫날과 매주 첫 거래일에 WEEKLY"""
     iso = days.isocalendar()
     week = (iso["year"] * 100 + iso["week"]).to_numpy()
     first = np.concatenate([[True], week[1:] != week[:-1]])
     return pd.Series(np.where(first, WEEKLY, 0.0), index=days)
 
 
-def run(case, table, px, first, last, mode):
-    """하루 단위 평가금액(적립 후)과 연도별 종목 기록을 돌려줌"""
+def run(case, table, px, first, last, skip_delisted=False):
+    """하루씩 진행. 돌려주는 값: 평가금액(적립 후), 적립금, 연말 기록, 종목별 최종 상태"""
     px = px[(px.index.year >= first) & (px.index.year <= last)]
-    flow = deposits(px.index)
-    value, rows, carry = [], [], 0.0                 # carry: 교체일에 옛 종목을 판 돈
-    for y in range(first, last + 1):
-        m = table[(table["year"] == y - 1) & (table["rank"] <= case["top_n"])]
-        if len(m) != case["top_n"]:
-            raise SystemExit(f"{y - 1}년 말 순위가 {len(m)}개뿐입니다")
-        gone = m.loc[m["delisted"] == 1, "ticker"].tolist()
-        if mode == "제외":
-            m = m[m["delisted"] == 0]
-        w = case["weight"](m)
-        live = [t for t in w.index if t not in gone]
-        days = px.index[px.index.year == y]
-        p = px.loc[days, live]
-        if p.iloc[0].isna().any():
-            raise SystemExit(f"{days[0].date()} 가격 없음: {p.columns[p.iloc[0].isna()].tolist()}")
-        money = flow[days].copy()
-        money.iloc[0] += carry
-        shares = (1 / p).mul(money, axis=0).mul(w[live], axis=1).cumsum()
-        value.append((shares * p).sum(axis=1))
-        rows.append({"year": y, "종목수": len(live), "상장폐지": ",".join(gone)})
-        after = px.index[px.index > days[-1]]
-        if len(after):                               # 다음 해 첫 거래일 종가에 전부 매도
-            carry = float((shares.iloc[-1] * px.loc[after[0], live]).sum())
-    return pd.concat(value), flow, pd.DataFrame(rows).set_index("year")
+    days = px.index
+    flow = deposits(days)
+    names = [t for t in px.columns if t != "SPY"] + ([] if skip_delisted else list(DELISTED))
+    col = {t: j for j, t in enumerate(names)}
+    P = px.reindex(columns=names).to_numpy(copy=True)
+    dead_from = {}
+    for t, d in DELISTED.items():
+        if t in col:
+            P[:, col[t]] = 1.0                       # 가격을 1로 두면 산 금액 그대로 평가됨
+            dead_from[col[t]] = np.datetime64(d)
+    ranked = {y: {col[t] for t in table.loc[(table["year"] == y - 1) & (table["rank"] <= TOP_N[case["범위"]]), "ticker"]
+                  if t in col} for y in range(first, last + 1)}
+    units, paid = np.zeros(len(names)), np.zeros(len(names))
+    account, value, rows = set(), np.zeros(len(days)), []
+    F, years, stamps = flow.to_numpy(), days.year.to_numpy(), days.to_numpy()
+    for i in range(len(days)):
+        for j in [j for j in account if j in dead_from and stamps[i] >= dead_from[j]]:   # 매도: 상장폐지
+            units[j] = 0.0
+            account.remove(j)
+        if i == 0 or years[i] != years[i - 1]:                                           # 편입
+            new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
+            account = ENTER[case["편입"]](account, new)
+        if F[i] > 0:                                                                     # 매수
+            for j, money in BUY[case["매수"]](account, F[i]).items():
+                if not P[i, j] > 0:
+                    raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
+                units[j] += money / P[i, j]
+                paid[j] += money
+        held = np.flatnonzero(units)
+        worth = units[held] * P[i, held]
+        value[i] = worth.sum()
+        if i == len(days) - 1 or years[i + 1] != years[i]:
+            k = int(worth.argmax())
+            rows.append({"year": years[i], "계좌종목수": len(account), "최대종목": names[held[k]],
+                         "최대비중%": worth[k] / value[i] * 100, "상위5비중%": np.sort(worth)[-5:].sum() / value[i] * 100})
+    last_px = np.where(units > 0, P[-1], 0.0)
+    hold = pd.DataFrame({"종목": names, "넣은돈": paid, "평가금액": units * last_px})
+    hold = hold[hold["넣은돈"] > 0].sort_values("평가금액", ascending=False)
+    hold["비중%"] = hold["평가금액"] / hold["평가금액"].sum() * 100
+    hold["배수"] = hold["평가금액"] / hold["넣은돈"]
+    return pd.Series(value, index=days), flow, pd.DataFrame(rows).set_index("year"), hold.reset_index(drop=True)
 
 
 def spy_run(px, first, last):
@@ -117,11 +159,11 @@ def spy_run(px, first, last):
     return (flow / s).cumsum() * s, flow
 
 
+# ---------------------------------------------------------------- 지표
 def growth_index(value, flow):
-    """적립 영향을 뺀 누적 수익 지수 (시작 = 1). 적립은 종가에 하므로 그날 수익에는 영향이 없음"""
-    prev = value.shift(1)
-    g = (value - flow) / prev
-    g.iloc[0] = value.iloc[0] / flow.iloc[0]
+    """적립 영향을 뺀 누적 수익 지수 (첫날 = 1). 적립은 종가에 하므로 그날 수익에는 영향이 없음"""
+    g = (value - flow) / value.shift(1)
+    g.iloc[0] = 1.0
     return g.cumprod()
 
 
@@ -138,20 +180,19 @@ def irr(value, flow):
 def stats(value, flow):
     idx = growth_index(value, flow)
     years = (idx.index[-1] - idx.index[0]).days / 365.25
-    a = np.concatenate([[1.0], idx.to_numpy()])
-    dd = a / np.maximum.accumulate(a) - 1
-    i = int(dd.argmin())
-    return dict(invested=flow.sum(), final=value.iloc[-1], irr=irr(value, flow), twr=(a[-1] ** (1 / years) - 1) * 100,
-                mdd=dd.min() * 100, mdd_date=str(idx.index[max(i - 1, 0)].date()))
+    dd = idx / idx.cummax() - 1
+    return dict(invested=flow.sum(), final=value.iloc[-1], irr=irr(value, flow),
+                twr=(idx.iloc[-1] ** (1 / years) - 1) * 100, mdd=dd.min() * 100, mdd_date=str(dd.idxmin().date()))
 
 
 def by_year(value, flow):
-    """달력 연도별 수익률 (전년 마지막 거래일 ~ 그해 마지막 거래일, 적립 영향 제외)"""
+    """달력 연도별 수익률 (적립 영향 제외)"""
     e = growth_index(value, flow)
     e = e.groupby(e.index.year).last()
     return (e / e.shift(1).fillna(1.0) - 1) * 100
 
 
+# ---------------------------------------------------------------- 실행
 def main():
     args = sys.argv[1:]
     names = [a for a in args if not a.startswith("-")] or list(CASES)
@@ -161,50 +202,53 @@ def main():
     if not os.path.exists(TABLE):
         raise SystemExit(f"{TABLE} 이 없습니다. README 의 '데이터 준비'를 보세요.")
     table = pd.read_csv(TABLE)
+    missing = set(table.loc[table["delisted"] == 1, "ticker"]) ^ set(DELISTED)
+    if missing:
+        raise SystemExit(f"상장폐지 목록이 표와 다릅니다: {missing}")
     px = load_prices(table, "--refresh" in args)
     os.makedirs("results", exist_ok=True)
 
     summary = []
     for name in names:
         case = CASES[name]
-        info = {k: case[k] for k in ("범위", "매수조건", "매도조건", "비중")}
-        print(f"\n===== {name}: " + " / ".join(f"{k} {v}" for k, v in info.items())
-              + f" / 매주 ${WEEKLY:.0f} 적립, 비용·세금 없음 =====")
+        print(f"\n===== {name} =====")
+        for k, v in case.items():
+            print(f"  {k} {v}: {RULES[k][v]}")
         for first, last in PERIODS:
             sv, sf = spy_run(px, first, last)
             s = stats(sv, sf)
-            for mode in DELISTED_MODES:
-                v, f, info_y = run(case, table, px, first, last, mode)
+            for skip in (False, True):
+                v, f, yearly, hold = run(case, table, px, first, last, skip)
                 r = stats(v, f)
-                summary.append({"case": name, **info, "기간": f"{first}~{last}", "상장폐지": mode,
-                                "연수익률%": r["irr"], "최대낙폭%": r["mdd"], "낙폭저점": r["mdd_date"], "시간가중%": r["twr"],
-                                "투입": r["invested"], "최종": r["final"],
-                                "SPY연수익률%": s["irr"], "SPY최대낙폭%": s["mdd"], "SPY시간가중%": s["twr"],
-                                "SPY최종": s["final"], "SPY대비배수": r["final"] / s["final"]})
-                if (first, last) == PERIODS[0]:
-                    if mode == DELISTED_MODES[0]:
-                        out = info_y.copy()
-                        curve = pd.DataFrame({"누적투입": sf.cumsum(), "SPY": sv})
-                        out["SPY%"] = by_year(sv, sf)
-                    out[f"수익률%({mode})"] = by_year(v, f)
-                    out[f"연말평가({mode})"] = v.groupby(v.index.year).last()
-                    curve[mode] = v
-        out["연말SPY평가"] = curve["SPY"].groupby(curve.index.year).last()
+                summary.append({"case": name, **case, "기간": f"{first}~{last}", "폐지종목": "제외(참고)" if skip else "전액손실",
+                                "수익률%": r["irr"], "최대낙폭%": r["mdd"], "낙폭저점": r["mdd_date"], "시간가중%": r["twr"],
+                                "투입": r["invested"], "최종": r["final"], "SPY수익률%": s["irr"], "SPY최대낙폭%": s["mdd"],
+                                "SPY시간가중%": s["twr"], "SPY최종": s["final"], "SPY대비배수": r["final"] / s["final"]})
+                if (first, last) == PERIODS[0] and not skip:
+                    main_hold = hold
+                    out = yearly
+                    out["수익률%"], out["SPY%"] = by_year(v, f), by_year(sv, sf)
+                    out["누적투입"] = f.cumsum().groupby(f.index.year).last()
+                    out["평가금액"] = v.groupby(v.index.year).last()
+                    out["SPY평가"] = sv.groupby(sv.index.year).last()
+                    curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
         mine = pd.DataFrame([r for r in summary if r["case"] == name])
-        print(mine[["기간", "상장폐지", "연수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종"]].round(1).to_string(index=False))
-        spy = mine[["기간", "SPY연수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]].drop_duplicates("기간")
-        print("\n[같은 돈을 SPY 에 적립]\n" + spy.round(1).to_string(index=False))
-        print("\n[SPY 대비 최종 금액]  " + ", ".join(f"{a} {b} {c:.2f}배" for a, b, c in
-              zip(mine["기간"], mine["상장폐지"], mine["SPY대비배수"])))
-        print(f"\n[연도별]\n{out.round(1).to_string()}")
+        print("\n[결과]\n" + mine[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종", "SPY대비배수"]]
+              .round({"수익률%": 1, "최대낙폭%": 1, "시간가중%": 1, "투입": 0, "최종": 0, "SPY대비배수": 2}).to_string(index=False))
+        print("\n[같은 돈을 SPY 에 적립]\n" + mine[["기간", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
+              .drop_duplicates("기간").round(1).to_string(index=False))
+        span = f"{PERIODS[0][0]}~{PERIODS[0][1]}, 폐지 종목 전액손실"
+        print(f"\n[연도별: {span}]\n{out.round(1).to_string()}")
+        print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).round(1).to_string(index=False)}")
         out.round(2).to_csv(f"results/{name}_yearly.csv", encoding="utf-8-sig")
         curve.round(2).to_csv(f"results/{name}_equity.csv", encoding="utf-8-sig")
+        main_hold.round(2).to_csv(f"results/{name}_holdings.csv", index=False, encoding="utf-8-sig")
 
     new = pd.DataFrame(summary).round(2)
     path = "results/summary.csv"
     if os.path.exists(path):                       # 하나만 실행해도 다른 case 의 결과는 남김
         old = pd.read_csv(path)
-        if list(old.columns) == list(new.columns):  # 계산 조건이 바뀐 옛 결과와는 섞지 않음
+        if list(old.columns) == list(new.columns):  # 형식이 바뀐 옛 결과와는 섞지 않음
             new = pd.concat([old[~old["case"].isin(names)], new]).sort_values("case", kind="stable")
     new.to_csv(path, index=False, encoding="utf-8-sig")
     print("\n저장: results/")
