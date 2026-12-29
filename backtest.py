@@ -159,6 +159,7 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case71": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "B", "현금": "B"},
     "case72": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "B", "현금": "B"},
 }
+CASES.update({f"case{72 + i}": {**c, "범위": "B"} for i, c in enumerate(list(CASES.values()), 1)})      # case73~144: 같은 순서로 Top 15
 
 
 # ---------------------------------------------------------------- 규칙
@@ -434,6 +435,7 @@ def by_year(value, flow):
 def main():
     args = sys.argv[1:]
     names = [a for a in args if not a.startswith("-")] or list(CASES)
+    names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A, B: 그 범위 전체
     unknown = [n for n in names if n not in CASES]
     if unknown:
         raise SystemExit(f"없는 case: {unknown}. 가능한 값: {list(CASES)}")
@@ -496,25 +498,24 @@ def main():
     if os.path.exists(path):                       # 하나만 실행해도 다른 case 의 결과는 남김
         old = pd.read_csv(path)
         if list(old.columns) == list(new.columns):  # 형식이 바뀐 옛 결과와는 섞지 않음
-            same = [CASES.get(r["case"]) == {k: r[k] for k in RULES} for r in old.to_dict("records")]  # 번호는 같아도 규칙이 다르면 버림
-            new = pd.concat([old[pd.Series(same, index=old.index, dtype=bool) & ~old["case"].isin(names)], new]).sort_values("case", key=lambda c: c.str[4:].astype(int), kind="stable")
+            number = {tuple(c.values()): n for n, c in CASES.items()}      # 번호가 바뀌었어도 규칙이 같으면 새 번호로 이어 씀
+            old["case"] = [number.get(tuple(r)) for r in old[list(RULES)].to_numpy()]
+            old = old[old["case"].notna() & ~old["case"].isin(names)]
+            new = pd.concat([old, new]).sort_values("case", key=lambda c: c.str[4:].astype(int), kind="stable")
     new.to_csv(path, index=False, encoding="utf-8-sig")
     print("\n저장: results/")
 
-    first, last = PERIODS[0]                       # 표에 옮겨 적을 요약 (탭으로 구분되어 시트에 바로 붙여넣기 가능)
-    for label in ("없음", "반영"):
-        sheet = []
-        print(f"\n[요약: 비용 {label}, {first}~{last}, 폐지 종목 전액손실] 줄 순서: {', '.join(names)}")
-        print("수익률\t최대 낙폭\tSPY\tPASS")
-        for r in summary:
-            if r["비용"] == label and r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
-                cells = [f"{r[k]:.2f}%" for k in ("수익률%", "최대낙폭%", "SPY수익률%")]
-                cells.append("O" if r["수익률%"] > r["SPY수익률%"] else "X")
-                print("\t".join(cells))
-                sheet.append([r["case"], *CASES[r["case"]].values(), *cells])
-        head = ["case", "범위", "편입", "매수 조건", "매도 조건", "매도 방식", "현금", "수익률", "최대 낙폭", "SPY", "PASS"]
-        pd.DataFrame(sheet, columns=head).to_csv(f"results/table_{'cost' if label == '반영' else 'nocost'}.csv",
-                                                 index=False, encoding="utf-8-sig")
+    first, last = PERIODS[0]                       # 시트에 바로 붙여넣을 표 (탭으로 구분). 파일에는 지금까지 돌린 case 를 모두 담음
+    head = ["case", "범위", "편입", "매수 조건", "매도 조건", "매도 방식", "현금", "수익률", "최대 낙폭", "SPY", "PASS"]
+    for label, file in (("없음", "table_nocost"), ("반영", "table_cost")):
+        part = new[(new["비용"] == label) & (new["기간"] == f"{first}~{last}") & (new["폐지종목"] == "전액손실")]
+        sheet = pd.DataFrame([[r["case"], *(r[k] for k in RULES), *(f"{r[k]:.2f}%" for k in ("수익률%", "최대낙폭%", "SPY수익률%")),
+                               "O" if r["수익률%"] > r["SPY수익률%"] else "X"] for r in part.to_dict("records")], columns=head)
+        sheet.to_csv(f"results/{file}.csv", index=False, encoding="utf-8-sig")
+        print(f"\n[요약: 비용 {label}, {first}~{last}, 폐지 종목 전액손실]")
+        print("\t".join(["", *head[1:]]))
+        for row in sheet[sheet["case"].isin(names)].to_numpy():
+            print("\t".join(row))
 
 
 if __name__ == "__main__":

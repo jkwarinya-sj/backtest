@@ -27,6 +27,7 @@ python check_top20.py
 ```bash
 python backtest.py            # 모든 case
 python backtest.py case1      # 하나만
+python backtest.py B          # 범위 B(Top 15) case 전체 (A 도 가능)
 python backtest.py --refresh  # 가격을 새로 받아 실행
 ```
 
@@ -131,11 +132,13 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case71 | A | B | C | C | B | B |
 | case72 | A | B | D | C | B | B |
 
+case73~144는 case1~72와 같은 순서로 범위만 B(Top 15)로 바꾼 것입니다. 번호에서 72를 빼면 짝이 되는 Top 20 case입니다.
+
 편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다.
 
 규칙이 달라도 결과가 같은 조합이 있습니다. 매도 B에서는 편입 A와 B가 같고, 매도 B + 매도 방식 A에서는 매수 A와 C, B와 D가 같습니다.
 
-10개가 넘는 case를 한 번에 돌리면 화면에는 요약만 나오고, 시트에 붙일 표는 `results/table_cost.csv`(비용 반영)와 `results/table_nocost.csv`(비용 없음)에 저장됩니다.
+10개가 넘는 case를 한 번에 돌리면 화면에는 요약만 나오고, 시트에 붙일 표는 `results/table_cost.csv`(비용 반영)와 `results/table_nocost.csv`(비용 없음)에 지금까지 돌린 case를 모아 저장합니다.
 
 ### 비용
 
