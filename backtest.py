@@ -46,13 +46,15 @@ DELISTED = {
 RULES = {
     "범위": {"A": "Top 20", "B": "Top 15"},
     "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지)"},
-    "매수": {"A": "매주 첫 거래일에 50달러를 계좌의 모든 종목에 균등 매수"},
+    "매수": {"A": "매주 첫 거래일에 50달러를 계좌의 모든 종목에 균등 매수",
+           "B": "매주 첫 거래일에 50달러를 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
     "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)"},
 }
 TOP_N = {"A": 20, "B": 15}
 
 CASES = {
     "case1": {"범위": "A", "편입": "A", "매수": "A", "매도": "A"},
+    "case2": {"범위": "A", "편입": "A", "매수": "B", "매도": "A"},
 }
 
 
@@ -62,13 +64,18 @@ def enter_a(account, ranked):
     return account | ranked
 
 
-def buy_a(account, money):
-    """매수 A: {종목 번호: 금액}"""
+# 매수 규칙은 {종목 번호: 금액} 을 돌려줌. worth: 그날 종가로 계산한 종목별 평가금액, rank: 올해 시총 순위(범위 밖은 999)
+def buy_a(account, money, worth, rank):
     return {j: money / len(account) for j in account}
 
 
+def buy_b(account, money, worth, rank, n=5):
+    low = sorted(account, key=lambda j: (worth[j], rank.get(j, 999), j))[:n]
+    return {j: money / len(low) for j in low}
+
+
 ENTER = {"A": enter_a}
-BUY = {"A": buy_a}
+BUY = {"A": buy_a, "B": buy_b}
 # 매도 A 는 상장폐지 처리뿐이라 run() 안에서 공통으로 처리
 
 
@@ -120,8 +127,9 @@ def run(case, table, px, first, last, skip_delisted=False):
         if t in col:
             P[:, col[t]] = 1.0                       # 가격을 1로 두면 산 금액 그대로 평가됨
             dead_from[col[t]] = np.datetime64(d)
-    ranked = {y: {col[t] for t in table.loc[(table["year"] == y - 1) & (table["rank"] <= TOP_N[case["범위"]]), "ticker"]
-                  if t in col} for y in range(first, last + 1)}
+    top = table[table["rank"] <= TOP_N[case["범위"]]]
+    ranked = {y: {col[t]: k for t, k in top.loc[top["year"] == y - 1, ["ticker", "rank"]].itertuples(index=False)
+                  if t in col} for y in range(first, last + 1)}                          # {연도: {종목 번호: 순위}}
     units, paid = np.zeros(len(names)), np.zeros(len(names))
     account, value, rows = set(), np.zeros(len(days)), []
     F, years, stamps = flow.to_numpy(), days.year.to_numpy(), days.to_numpy()
@@ -133,7 +141,7 @@ def run(case, table, px, first, last, skip_delisted=False):
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
             account = ENTER[case["편입"]](account, new)
         if F[i] > 0:                                                                     # 매수
-            for j, money in BUY[case["매수"]](account, F[i]).items():
+            for j, money in BUY[case["매수"]](account, F[i], units * P[i], ranked[years[i]]).items():
                 if not P[i, j] > 0:
                     raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
                 units[j] += money / P[i, j]
