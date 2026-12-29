@@ -76,9 +76,10 @@ RULES = {
            "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
     "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)",
            "B": "새 순위에서 범위 밖으로 벗어난 종목 (상장폐지 처리는 A 와 같음)",
-           "C": "매년 말 기준, 그 종목에 넣은 돈의 수익이 같은 날 같은 금액을 SPY 에 넣었을 때보다 낮은 종목 (배당 포함, 상장폐지 처리는 A 와 같음)"},
+           "C": "매년 말 기준, 그 종목에 넣은 돈의 수익이 같은 날 같은 금액을 SPY 에 넣었을 때보다 낮은 종목 (배당 포함, 상장폐지 처리는 A 와 같음). "
+                "팔아도 바로 다시 편입될 종목은 팔지 않고 유지"},
     "매도방식": {"A": "연초 첫 거래일에 대상 종목 모두 매도",
-             "B": "매월 첫 거래일에 대상 중 수익률(산 금액 대비 평가금액)이 가장 낮은 1종목 매도"},
+             "B": "매월 첫 거래일에 대상 중 누적 수익률(산 금액 대비 평가금액)이 가장 낮은 1종목 매도. 12월에는 남은 대상을 모두 매도"},
     "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
            "B": "매주 기준금액 한도 안에서 현금을 먼저 쓰고, 모자란 만큼만 새 돈을 넣어 매수 조건대로 매수"},
 }
@@ -125,14 +126,6 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case38": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "A", "현금": "A"},
     "case39": {"범위": "A", "편입": "A", "매수": "A", "매도": "B", "매도방식": "A", "현금": "B"},
     "case40": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "A", "현금": "B"},
-    "case41": {"범위": "A", "편입": "B", "매수": "A", "매도": "A", "매도방식": "-", "현금": "A"},
-    "case42": {"범위": "A", "편입": "B", "매수": "B", "매도": "A", "매도방식": "-", "현금": "A"},
-    "case43": {"범위": "A", "편입": "B", "매수": "C", "매도": "A", "매도방식": "-", "현금": "A"},
-    "case44": {"범위": "A", "편입": "B", "매수": "D", "매도": "A", "매도방식": "-", "현금": "A"},
-    "case45": {"범위": "A", "편입": "B", "매수": "A", "매도": "A", "매도방식": "-", "현금": "B"},
-    "case46": {"범위": "A", "편입": "B", "매수": "B", "매도": "A", "매도방식": "-", "현금": "B"},
-    "case47": {"범위": "A", "편입": "B", "매수": "C", "매도": "A", "매도방식": "-", "현금": "B"},
-    "case48": {"범위": "A", "편입": "B", "매수": "D", "매도": "A", "매도방식": "-", "현금": "B"},
     "case49": {"범위": "A", "편입": "B", "매수": "A", "매도": "B", "매도방식": "A", "현금": "A"},
     "case50": {"범위": "A", "편입": "B", "매수": "B", "매도": "B", "매도방식": "A", "현금": "A"},
     "case51": {"범위": "A", "편입": "B", "매수": "C", "매도": "B", "매도방식": "A", "현금": "A"},
@@ -216,13 +209,16 @@ def total_return(close, rate):
     return np.vstack([np.ones(close.shape[1]), np.cumprod(np.where(np.isfinite(up), up, 1.0), axis=0)])
 
 
-def pick_sell(method, targets, gain, new_year, new_month):
-    """매도 방식: 오늘 팔 종목. targets: 매도 조건에 걸린 종목, gain: 종목별 수익률"""
+def pick_sell(method, targets, gain, new_year, new_month, month):
+    """매도 방식: 오늘 팔 종목. targets: 매도 조건에 걸린 종목, gain: 종목별 누적 수익률"""
     if not targets:
         return []
     if method == "A":
         return sorted(targets) if new_year else []
-    return [min(targets, key=lambda j: (gain[j], j))] if new_month else []
+    if not new_month:
+        return []
+    return sorted(targets) if month == 12 else [min(targets, key=lambda j: (gain[j], j))]
+
 
 
 def gains_tax(gain):
@@ -316,14 +312,18 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
         new_year = i == 0 or years[i] != years[i - 1]
         if new_year:
             realized = n_sell = tax_year = 0.0
+        if new_year:
+            new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
         if case["매도"] != "A":                                                          # 매도
             if case["매도"] == "B":
                 targets = {j for j in account if j not in ranked[years[i]]}
             elif new_year and i > 0:                 # 매도 C: 전년도 마지막 종가로 한 번 정하고 1년간 유지
                 targets = {j for j in account if mine[j] * idx[i - 1, j] < shadow[j] * spy_idx[i - 1] * (1 - 1e-12)}
+                back = ENTER[case["편입"]](account - targets, new, ranked[years[i]], TOP_N[case["범위"]])
+                targets -= back                      # 팔아도 바로 다시 편입될 종목은 유지
             targets &= account
             gain = {j: units[j] * P[i, j] / basis[j] - 1 if basis[j] > 0 else 0.0 for j in targets}
-            for j in pick_sell(case["매도방식"], set(targets), gain, new_year, new_year or months[i] != months[i - 1]):
+            for j in pick_sell(case["매도방식"], set(targets), gain, new_year, new_year or months[i] != months[i - 1], months[i]):
                 if j not in dead_from:                                                   # 가격 없는 종목은 0원에 판 것으로 처리
                     got = units[j] * P[i, j] * (1 - fee)
                     if cost:
@@ -335,10 +335,9 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
                     sold[j] += got
                 units[j] = basis[j] = mine[j] = shadow[j] = 0.0
                 account.remove(j)
-                targets.discard(j)                   # 팔고 다시 편입돼도 그해에는 다시 팔지 않음
+                targets.discard(j)
                 n_sell += 1
-        if new_year:                                           # 편입
-            new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
+        if new_year:                                                                    # 편입
             waiting = len(targets) if case["매도방식"] == "B" else 0      # 아직 못 판 매도 후보
             account = ENTER[case["편입"]](account, new, ranked[years[i]], TOP_N[case["범위"]] + waiting)
         if buying[i]:                                                                    # 매수
@@ -497,7 +496,7 @@ def main():
     if os.path.exists(path):                       # 하나만 실행해도 다른 case 의 결과는 남김
         old = pd.read_csv(path)
         if list(old.columns) == list(new.columns):  # 형식이 바뀐 옛 결과와는 섞지 않음
-            new = pd.concat([old[~old["case"].isin(names)], new]).sort_values("case", key=lambda c: c.str[4:].astype(int), kind="stable")
+            new = pd.concat([old[old["case"].isin(CASES) & ~old["case"].isin(names)], new]).sort_values("case", key=lambda c: c.str[4:].astype(int), kind="stable")
     new.to_csv(path, index=False, encoding="utf-8-sig")
     print("\n저장: results/")
 
