@@ -173,7 +173,7 @@ for _r in "ABCD":
 for _r in "EF":
     for _c in [c for c in CASES.values() if c["범위"] == "A"]:
         CASES[f"case{len(CASES) + 1}"] = {**_c, "범위": _r}
-PICKS = {"t1": "case227", "t2": "case553", "t3": "case211", "t4": "case342", "t5": "case326"}      # 최종 후보의 이름
+PICKS = {"t1": "case227", "t2": "case553", "t3": "case211", "t4": "case342", "t5": "case518"}      # 최종 후보의 이름
 
 
 # ---------------------------------------------------------------- 규칙

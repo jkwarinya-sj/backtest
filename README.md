@@ -164,7 +164,7 @@ case433~540은 범위 E(Top 3)입니다. 433~504는 case1~72와(번호에서 432
 | t2 | case553 | F (Top 7) | A | C | B | B | A |
 | t3 | case211 | C (Top 10) | B | C | C | B | A |
 | t4 | case342 | B (Top 15) | A | F | C | B | A |
-| t5 | case326 | B (Top 15) | A | F | A | - | A |
+| t5 | case518 | E (Top 3) | A | F | C | A | A |
 
 편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다.
 
