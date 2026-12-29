@@ -16,11 +16,13 @@
 - 비교: case 가 실제로 넣은 새 돈을 같은 날 SPY 에 넣은 경우. SPY 배당은 다음 매수일에 SPY 를 삼
   (현금 규칙에 따라 새로 넣는 돈이 달라지므로 SPY 수익률도 case 마다 다름)
 - 가격을 구할 수 없는 상장폐지 종목(DELISTED): 폐지일 전까지는 산 금액 그대로 평가하고, 폐지일에 0원 처리
+  매도 조건으로 폐지일 전에 팔게 되는 경우에도 가격을 모르므로 0원에 판 것으로 처리 (가장 보수적)
   '폐지 종목 제외'는 이 종목들을 처음부터 편입하지 않은 참고 결과
 
 비용 (대략치. 아래 COST 에서 바꿀 수 있음. SPY 에도 똑같이 적용)
 - 살 때: 매매 수수료 + 환전 비용 (배당금으로 살 때는 이미 달러라 수수료만)
 - 배당: 미국 원천징수 15% 를 떼고 받음
+- 팔 때: 매매 수수료. 양도세는 그해 실현 손익을 합쳐 계산해 판 돈에서 바로 뗌 (손실이 나면 그해 낸 세금 안에서 돌려받음)
 - 끝: 마지막 날 전부 팔아 수수료·환전 비용을 내고, 이익에서 250만원을 뺀 나머지에 양도세 22%
 - 넣지 않은 것: 환율 변동에 따른 손익, 금융소득종합과세, 상장폐지 손실의 공제, 매년 250만원 공제를 나눠 쓰는 절세
 - 주가의 15% 를 넘는 배당은 분사 등으로 보고 과세하지 않음
@@ -70,7 +72,10 @@ RULES = {
            "B": "매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
            "C": "매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
            "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
-    "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)"},
+    "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)",
+           "B": "새 순위에서 범위 밖으로 벗어난 종목 (상장폐지 처리는 A 와 같음)"},
+    "매도방식": {"A": "연초 첫 거래일에 대상 종목 모두 매도",
+             "B": "매월 첫 거래일에 대상 중 수익률(산 금액 대비 평가금액)이 가장 낮은 1종목 매도"},
     "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
            "B": "매주 기준금액 한도 안에서 현금을 먼저 쓰고, 모자란 만큼만 새 돈을 넣어 매수 조건대로 매수"},
 }
@@ -85,6 +90,12 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case6": {"범위": "A", "편입": "A", "매수": "C", "매도": "A", "매도방식": "-", "현금": "B"},
     "case7": {"범위": "A", "편입": "A", "매수": "D", "매도": "A", "매도방식": "-", "현금": "A"},
     "case8": {"범위": "A", "편입": "A", "매수": "D", "매도": "A", "매도방식": "-", "현금": "B"},
+    "case9": {"범위": "A", "편입": "A", "매수": "C", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case10": {"범위": "A", "편입": "A", "매수": "D", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case11": {"범위": "A", "편입": "A", "매수": "A", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case12": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case13": {"범위": "A", "편입": "A", "매수": "C", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case14": {"범위": "A", "편입": "A", "매수": "D", "매도": "B", "매도방식": "B", "현금": "A"},
 }
 
 
@@ -125,7 +136,21 @@ def fund(rule, cash):
     return WEEKLY - used, used
 
 
-# 매도 A 는 상장폐지 처리뿐이라 run() 안에서 공통으로 처리
+def pick_sell(method, targets, gain, new_year, new_month):
+    """매도 방식: 오늘 팔 종목. targets: 매도 조건에 걸린 종목, gain: 종목별 수익률"""
+    if not targets:
+        return []
+    if method == "A":
+        return sorted(targets) if new_year else []
+    return [min(targets, key=lambda j: (gain[j], j))] if new_month else []
+
+
+def gains_tax(gain):
+    """한 해 실현 이익에 대한 양도세"""
+    return max(gain - COST["양도세공제_원"] / COST["원달러"], 0.0) * COST["양도세"]
+
+
+# 상장폐지는 매도 조건과 관계없이 run() 안에서 공통으로 처리
 
 
 # ---------------------------------------------------------------- 데이터
@@ -196,15 +221,35 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
     top = table[table["rank"] <= TOP_N[case["범위"]]]
     ranked = {y: {col[t]: k for t, k in top.loc[top["year"] == y - 1, ["ticker", "rank"]].itertuples(index=False)
                   if t in col} for y in range(first, last + 1)}                          # {연도: {종목 번호: 순위}}
-    units, paid = np.zeros(len(names)), np.zeros(len(names))
+    units, paid, basis, sold = (np.zeros(len(names)) for _ in range(4))     # basis: 지금 보유분의 산 금액, paid/sold: 누적
     account, value, rows = set(), np.zeros(len(days)), []
-    years, stamps = days.year.to_numpy(), days.to_numpy()
+    realized = n_sell = tax_year = 0.0
+    months, years, stamps = days.month.to_numpy(), days.year.to_numpy(), days.to_numpy()
     for i in range(len(days)):
         div = units * np.nan_to_num(P[i - 1]) * V[i] if i else np.zeros(len(names))      # 오늘 받은 배당 (다음 매수일부터 사용)
         for j in [j for j in account if j in dead_from and stamps[i] >= dead_from[j]]:   # 매도: 상장폐지
-            units[j] = 0.0
+            units[j] = basis[j] = 0.0
             account.remove(j)
-        if i == 0 or years[i] != years[i - 1]:                                           # 편입
+        new_year = i == 0 or years[i] != years[i - 1]
+        if new_year:
+            realized = n_sell = tax_year = 0.0
+        if case["매도"] == "B":                                                          # 매도
+            targets = [j for j in account if j not in ranked[years[i]]]
+            gain = {j: units[j] * P[i, j] / basis[j] - 1 if basis[j] > 0 else 0.0 for j in targets}
+            for j in pick_sell(case["매도방식"], targets, gain, new_year, new_year or months[i] != months[i - 1]):
+                if j not in dead_from:                                                   # 가격 없는 종목은 0원에 판 것으로 처리
+                    got = units[j] * P[i, j] * (1 - fee)
+                    if cost:
+                        tax = gains_tax(realized + got - basis[j]) - gains_tax(realized)
+                        realized += got - basis[j]
+                        tax_year += tax
+                        got -= tax
+                    cash += got
+                    sold[j] += got
+                units[j] = basis[j] = 0.0
+                account.remove(j)
+                n_sell += 1
+        if new_year:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
             account = ENTER[case["편입"]](account, new)
         if buying[i]:                                                                    # 매수
@@ -217,6 +262,7 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
                     raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
                 units[j] += money * kept / P[i, j]
                 paid[j] += money
+                basis[j] += money
         held = np.flatnonzero(units)
         worth = units[held] * P[i, held]
         cash += div.sum()
@@ -224,21 +270,21 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
         value[i] = worth.sum() + cash
         if i == len(days) - 1 or years[i + 1] != years[i]:
             k = int(worth.argmax())
-            rows.append({"year": years[i], "계좌종목수": len(account), "현금": cash, "최대종목": names[held[k]],
+            rows.append({"year": years[i], "계좌종목수": len(account), "현금": cash, "매도수": n_sell, "양도세": tax_year, "최대종목": names[held[k]],
                          "최대비중%": worth[k] / worth.sum() * 100, "상위5비중%": np.sort(worth)[-5:].sum() / worth.sum() * 100})
     last_px = np.where(units > 0, P[-1], 0.0)
-    hold = pd.DataFrame({"종목": names, "매수금액": paid, "평가금액": units * last_px, "받은배당": received})
+    hold = pd.DataFrame({"종목": names, "매수금액": paid, "매도금액": sold, "평가금액": units * last_px, "받은배당": received})
     hold = hold[hold["매수금액"] > 0].sort_values("평가금액", ascending=False)
     hold["비중%"] = hold["평가금액"] / hold["평가금액"].sum() * 100
-    hold["배수"] = hold["평가금액"] / hold["매수금액"]
-    final = liquidate(value[-1] - cash, cash, paid[units > 0].sum()) if cost else value[-1]
+    hold["배수"] = (hold["평가금액"] + hold["매도금액"]) / hold["매수금액"]
+    final = liquidate(value[-1] - cash, cash, basis.sum(), realized) if cost else value[-1]
     return pd.Series(value, index=days), pd.Series(flow, index=days), pd.DataFrame(rows).set_index("year"), hold.reset_index(drop=True), final
 
 
-def liquidate(stocks, cash, basis):
-    """마지막 날 전부 팔아 원화로 바꾸고 양도세를 낸 뒤 남는 돈. basis: 산 금액 (배당금으로 산 것 포함)"""
+def liquidate(stocks, cash, basis, realized=0.0):
+    """마지막 날 전부 팔아 원화로 바꾸고 양도세를 낸 뒤 남는 돈. basis: 산 금액 (배당금으로 산 것 포함), realized: 그해 이미 실현한 손익"""
     sold = stocks * (1 - COST["수수료"] - COST["환전"])
-    tax = max(sold - basis - COST["양도세공제_원"] / COST["원달러"], 0.0) * COST["양도세"]
+    tax = gains_tax(realized + sold - basis) - gains_tax(realized)
     return sold + cash * (1 - COST["환전"]) - tax
 
 
@@ -326,6 +372,7 @@ def main():
                     summary.append({"case": name, **case, "비용": "반영" if cost else "없음", "기간": f"{first}~{last}",
                                     "폐지종목": "제외(참고)" if skip else "전액손실",
                                     "수익률%": r["irr"], "최대낙폭%": r["mdd"], "낙폭저점": r["mdd_date"], "시간가중%": r["twr"],
+                                    "매도수": int(yearly["매도수"].sum()), "양도세": yearly["양도세"].sum(),
                                     "투입": r["invested"], "최종": r["final"], "SPY수익률%": s["irr"], "SPY최대낙폭%": s["mdd"],
                                     "SPY시간가중%": s["twr"], "SPY최종": s["final"], "SPY대비배수": r["final"] / s["final"]})
                     if (first, last) == PERIODS[0] and not skip and cost:
@@ -338,7 +385,7 @@ def main():
                         curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
         mine = pd.DataFrame([r for r in summary if r["case"] == name])
         for label, part in mine.groupby("비용", sort=False):
-            print(f"\n[결과: 비용 {label}]\n" + part[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종",
+            print(f"\n[결과: 비용 {label}]\n" + part[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "매도수", "투입", "최종",
                                                  "SPY대비배수"]].to_string(index=False, float_format=FMT))
             print(f"\n[같은 날 같은 새 돈을 SPY 에 넣은 경우: 비용 {label}]\n" + part[["기간", "폐지종목", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
                   .to_string(index=False, float_format=FMT))
