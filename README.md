@@ -21,3 +21,17 @@
 pip install -U yfinance pandas
 python check_top20.py
 ```
+
+## 백테스트
+
+```bash
+python backtest.py            # 모든 case
+python backtest.py case1      # 하나만
+python backtest.py --refresh  # 가격을 새로 받아 실행
+```
+
+| case | 범위 | 매수 조건 | 매도 조건 | 비중 |
+|---|---|---|---|---|
+| case1 | top20 | 매년 모두 교체 | 매년 모두 교체 | 동일 비중 |
+
+매년 첫 거래일 종가에 매매하고, 비용은 편도 0.15%, 세금은 반영하지 않습니다. 가격이 없는 상장폐지 종목은 제외 / 전액 손실 두 가지로 계산합니다. 자세한 조건은 `backtest.py` 맨 위에 있습니다.
