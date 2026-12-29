@@ -121,6 +121,50 @@ CASES = {                                        # 매도방식 "-": 해당 없�
     "case34": {"범위": "A", "편입": "A", "매수": "B", "매도": "C", "매도방식": "B", "현금": "B"},
     "case35": {"범위": "A", "편입": "A", "매수": "C", "매도": "C", "매도방식": "B", "현금": "B"},
     "case36": {"범위": "A", "편입": "A", "매수": "D", "매도": "C", "매도방식": "B", "현금": "B"},
+    "case37": {"범위": "A", "편입": "A", "매수": "A", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case38": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case39": {"범위": "A", "편입": "A", "매수": "A", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case40": {"범위": "A", "편입": "A", "매수": "B", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case41": {"범위": "A", "편입": "B", "매수": "A", "매도": "A", "매도방식": "-", "현금": "A"},
+    "case42": {"범위": "A", "편입": "B", "매수": "B", "매도": "A", "매도방식": "-", "현금": "A"},
+    "case43": {"범위": "A", "편입": "B", "매수": "C", "매도": "A", "매도방식": "-", "현금": "A"},
+    "case44": {"범위": "A", "편입": "B", "매수": "D", "매도": "A", "매도방식": "-", "현금": "A"},
+    "case45": {"범위": "A", "편입": "B", "매수": "A", "매도": "A", "매도방식": "-", "현금": "B"},
+    "case46": {"범위": "A", "편입": "B", "매수": "B", "매도": "A", "매도방식": "-", "현금": "B"},
+    "case47": {"범위": "A", "편입": "B", "매수": "C", "매도": "A", "매도방식": "-", "현금": "B"},
+    "case48": {"범위": "A", "편입": "B", "매수": "D", "매도": "A", "매도방식": "-", "현금": "B"},
+    "case49": {"범위": "A", "편입": "B", "매수": "A", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case50": {"범위": "A", "편입": "B", "매수": "B", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case51": {"범위": "A", "편입": "B", "매수": "C", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case52": {"범위": "A", "편입": "B", "매수": "D", "매도": "B", "매도방식": "A", "현금": "A"},
+    "case53": {"범위": "A", "편입": "B", "매수": "A", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case54": {"범위": "A", "편입": "B", "매수": "B", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case55": {"범위": "A", "편입": "B", "매수": "C", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case56": {"범위": "A", "편입": "B", "매수": "D", "매도": "B", "매도방식": "A", "현금": "B"},
+    "case57": {"범위": "A", "편입": "B", "매수": "A", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case58": {"범위": "A", "편입": "B", "매수": "B", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case59": {"범위": "A", "편입": "B", "매수": "C", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case60": {"범위": "A", "편입": "B", "매수": "D", "매도": "B", "매도방식": "B", "현금": "A"},
+    "case61": {"범위": "A", "편입": "B", "매수": "A", "매도": "B", "매도방식": "B", "현금": "B"},
+    "case62": {"범위": "A", "편입": "B", "매수": "B", "매도": "B", "매도방식": "B", "현금": "B"},
+    "case63": {"범위": "A", "편입": "B", "매수": "C", "매도": "B", "매도방식": "B", "현금": "B"},
+    "case64": {"범위": "A", "편입": "B", "매수": "D", "매도": "B", "매도방식": "B", "현금": "B"},
+    "case65": {"범위": "A", "편입": "B", "매수": "A", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case66": {"범위": "A", "편입": "B", "매수": "B", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case67": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case68": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "A", "현금": "A"},
+    "case69": {"범위": "A", "편입": "B", "매수": "A", "매도": "C", "매도방식": "A", "현금": "B"},
+    "case70": {"범위": "A", "편입": "B", "매수": "B", "매도": "C", "매도방식": "A", "현금": "B"},
+    "case71": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "A", "현금": "B"},
+    "case72": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "A", "현금": "B"},
+    "case73": {"범위": "A", "편입": "B", "매수": "A", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case74": {"범위": "A", "편입": "B", "매수": "B", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case75": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case76": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "B", "현금": "A"},
+    "case77": {"범위": "A", "편입": "B", "매수": "A", "매도": "C", "매도방식": "B", "현금": "B"},
+    "case78": {"범위": "A", "편입": "B", "매수": "B", "매도": "C", "매도방식": "B", "현금": "B"},
+    "case79": {"범위": "A", "편입": "B", "매수": "C", "매도": "C", "매도방식": "B", "현금": "B"},
+    "case80": {"범위": "A", "편입": "B", "매수": "D", "매도": "C", "매도방식": "B", "현금": "B"},
 }
 
 
@@ -404,10 +448,14 @@ def main():
     os.makedirs("results", exist_ok=True)
 
     summary = []
+    detail = len(names) <= 10                      # 많이 돌릴 때는 자세한 표를 화면에 찍지 않음 (파일에는 저장)
     for name in names:
         case = CASES[name]
-        print(f"\n===== {name} =====")
-        for k, v in case.items():
+        if not detail:
+            print(f"{name} 계산 중 ({names.index(name) + 1}/{len(names)})", flush=True)
+        if detail:
+            print(f"\n===== {name} =====")
+        for k, v in case.items() if detail else ():
             print(f"  {k} {v}" + (f": {RULES[k][v]}" if v != "-" else ""))
         for cost in (False, True):
             for first, last in PERIODS:
@@ -431,14 +479,15 @@ def main():
                         out["SPY평가"] = sv.groupby(sv.index.year).last()
                         curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
         mine = pd.DataFrame([r for r in summary if r["case"] == name])
-        for label, part in mine.groupby("비용", sort=False):
+        for label, part in mine.groupby("비용", sort=False) if detail else ():
             print(f"\n[결과: 비용 {label}]\n" + part[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "매도수", "투입", "최종",
                                                  "SPY대비배수"]].to_string(index=False, float_format=FMT))
             print(f"\n[같은 날 같은 새 돈을 SPY 에 넣은 경우: 비용 {label}]\n" + part[["기간", "폐지종목", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
                   .to_string(index=False, float_format=FMT))
         span = f"{PERIODS[0][0]}~{PERIODS[0][1]}, 폐지 종목 전액손실, 비용 반영(마지막 매도·양도세 전)"
-        print(f"\n[연도별: {span}]\n{out.to_string(float_format=FMT)}")
-        print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).to_string(index=False, float_format=FMT)}")
+        if detail:
+            print(f"\n[연도별: {span}]\n{out.to_string(float_format=FMT)}")
+            print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).to_string(index=False, float_format=FMT)}")
         out.round(2).to_csv(f"results/{name}_yearly.csv", encoding="utf-8-sig")
         curve.round(2).to_csv(f"results/{name}_equity.csv", encoding="utf-8-sig")
         main_hold.round(2).to_csv(f"results/{name}_holdings.csv", index=False, encoding="utf-8-sig")
@@ -448,18 +497,24 @@ def main():
     if os.path.exists(path):                       # 하나만 실행해도 다른 case 의 결과는 남김
         old = pd.read_csv(path)
         if list(old.columns) == list(new.columns):  # 형식이 바뀐 옛 결과와는 섞지 않음
-            new = pd.concat([old[~old["case"].isin(names)], new]).sort_values("case", kind="stable")
+            new = pd.concat([old[~old["case"].isin(names)], new]).sort_values("case", key=lambda c: c.str[4:].astype(int), kind="stable")
     new.to_csv(path, index=False, encoding="utf-8-sig")
     print("\n저장: results/")
 
     first, last = PERIODS[0]                       # 표에 옮겨 적을 요약 (탭으로 구분되어 시트에 바로 붙여넣기 가능)
     for label in ("없음", "반영"):
+        sheet = []
         print(f"\n[요약: 비용 {label}, {first}~{last}, 폐지 종목 전액손실] 줄 순서: {', '.join(names)}")
         print("수익률\t최대 낙폭\tSPY\tPASS")
         for r in summary:
             if r["비용"] == label and r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
-                print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.2f}%\t{r['SPY수익률%']:.2f}%\t"
-                      f"{'O' if r['수익률%'] > r['SPY수익률%'] else 'X'}")
+                cells = [f"{r[k]:.2f}%" for k in ("수익률%", "최대낙폭%", "SPY수익률%")]
+                cells.append("O" if r["수익률%"] > r["SPY수익률%"] else "X")
+                print("\t".join(cells))
+                sheet.append([r["case"], *CASES[r["case"]].values(), *cells])
+        head = ["case", "범위", "편입", "매수 조건", "매도 조건", "매도 방식", "현금", "수익률", "최대 낙폭", "SPY", "PASS"]
+        pd.DataFrame(sheet, columns=head).to_csv(f"results/table_{'cost' if label == '반영' else 'nocost'}.csv",
+                                                 index=False, encoding="utf-8-sig")
 
 
 if __name__ == "__main__":

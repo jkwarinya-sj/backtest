@@ -94,6 +94,54 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case34 | A | A | B | C | B | B |
 | case35 | A | A | C | C | B | B |
 | case36 | A | A | D | C | B | B |
+| case37 | A | A | A | B | A | A |
+| case38 | A | A | B | B | A | A |
+| case39 | A | A | A | B | A | B |
+| case40 | A | A | B | B | A | B |
+| case41 | A | B | A | A | - | A |
+| case42 | A | B | B | A | - | A |
+| case43 | A | B | C | A | - | A |
+| case44 | A | B | D | A | - | A |
+| case45 | A | B | A | A | - | B |
+| case46 | A | B | B | A | - | B |
+| case47 | A | B | C | A | - | B |
+| case48 | A | B | D | A | - | B |
+| case49 | A | B | A | B | A | A |
+| case50 | A | B | B | B | A | A |
+| case51 | A | B | C | B | A | A |
+| case52 | A | B | D | B | A | A |
+| case53 | A | B | A | B | A | B |
+| case54 | A | B | B | B | A | B |
+| case55 | A | B | C | B | A | B |
+| case56 | A | B | D | B | A | B |
+| case57 | A | B | A | B | B | A |
+| case58 | A | B | B | B | B | A |
+| case59 | A | B | C | B | B | A |
+| case60 | A | B | D | B | B | A |
+| case61 | A | B | A | B | B | B |
+| case62 | A | B | B | B | B | B |
+| case63 | A | B | C | B | B | B |
+| case64 | A | B | D | B | B | B |
+| case65 | A | B | A | C | A | A |
+| case66 | A | B | B | C | A | A |
+| case67 | A | B | C | C | A | A |
+| case68 | A | B | D | C | A | A |
+| case69 | A | B | A | C | A | B |
+| case70 | A | B | B | C | A | B |
+| case71 | A | B | C | C | A | B |
+| case72 | A | B | D | C | A | B |
+| case73 | A | B | A | C | B | A |
+| case74 | A | B | B | C | B | A |
+| case75 | A | B | C | C | B | A |
+| case76 | A | B | D | C | B | A |
+| case77 | A | B | A | C | B | B |
+| case78 | A | B | B | C | B | B |
+| case79 | A | B | C | C | B | B |
+| case80 | A | B | D | C | B | B |
+
+규칙이 달라도 결과가 같은 조합이 있습니다. 매도 B에서는 편입 A와 B가 같고, 매도 B + 매도 방식 A에서는 매수 A와 C, B와 D가 같습니다.
+
+10개가 넘는 case를 한 번에 돌리면 화면에는 요약만 나오고, 시트에 붙일 표는 `results/table_cost.csv`(비용 반영)와 `results/table_nocost.csv`(비용 없음)에 저장됩니다.
 
 ### 비용
 
