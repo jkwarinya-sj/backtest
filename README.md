@@ -29,6 +29,8 @@ python backtest.py            # 모든 case
 python backtest.py case1      # 하나만
 python backtest.py B          # 범위 B(Top 15) case 전체 (A: Top 20, C: Top 10, D: Top 5, E: Top 3, F: Top 7)
 python backtest.py 289-432    # 번호 범위
+python backtest.py t1 t2      # 후보 이름으로 실행
+python year.py 2026           # 후보 t1~t5 의 한 해 성적
 python backtest.py --refresh  # 가격을 새로 받아 실행
 ```
 
@@ -153,6 +155,16 @@ case289~432는 매수 E와 F입니다. 범위마다 36개이고(289~324: Top 20,
 | 21~36 | B | 5~20과 같은 순서 | | |
 
 case433~540은 범위 E(Top 3)입니다. 433~504는 case1~72와(번호에서 432를 뺌), 505~540은 case289~324와(번호에서 216을 뺌) 같은 순서입니다. case541~648은 범위 F(Top 7)이고, 번호에서 108을 빼면 짝이 되는 Top 3 case입니다.
+
+**최종 후보**
+
+| 이름 | case | 범위 | 편입 | 매수 | 매도 | 매도 방식 | 현금 |
+|---|---|---|---|---|---|---|---|
+| t1 | case227 | D (Top 5) | A | A | B | B | A |
+| t2 | case553 | F (Top 7) | A | C | B | B | A |
+| t3 | case211 | C (Top 10) | B | C | C | B | A |
+| t4 | case342 | B (Top 15) | A | F | C | B | A |
+| t5 | case326 | B (Top 15) | A | F | A | - | A |
 
 편입 B + 매도 A는 첫해 이후 바뀌는 것이 거의 없어 시험에서 뺐습니다.
 

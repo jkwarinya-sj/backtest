@@ -173,6 +173,7 @@ for _r in "ABCD":
 for _r in "EF":
     for _c in [c for c in CASES.values() if c["범위"] == "A"]:
         CASES[f"case{len(CASES) + 1}"] = {**_c, "범위": _r}
+PICKS = {"t1": "case227", "t2": "case553", "t3": "case211", "t4": "case342", "t5": "case326"}      # 최종 후보의 이름
 
 
 # ---------------------------------------------------------------- 규칙
@@ -455,7 +456,7 @@ def by_year(value, flow):
 # ---------------------------------------------------------------- 실행
 def main():
     args = sys.argv[1:]
-    names = [a for a in args if not a.startswith("-")] or list(CASES)
+    names = [PICKS.get(a, a) for a in args if not a.startswith("-")] or list(CASES)
     names = [n for a in names for n in ([k for k, c in CASES.items() if c["범위"] == a] if a in TOP_N else [a])]      # A~F: 그 범위 전체
     names = [n for a in names for n in ([f"case{i}" for i in range(int(a.split("-")[0]), int(a.split("-")[1]) + 1)]
                                         if a.replace("-", "", 1).isdigit() and "-" in a else [a])]      # 289-432: 번호 범위
