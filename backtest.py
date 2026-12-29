@@ -253,6 +253,14 @@ def main():
     new.to_csv(path, index=False, encoding="utf-8-sig")
     print("\n저장: results/")
 
+    first, last = PERIODS[0]                       # 표에 옮겨 적을 요약 (탭으로 구분되어 시트에 바로 붙여넣기 가능)
+    for r in summary:
+        if r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
+            print(f"\n[{r['case']} 요약: {r['기간']}, 폐지 종목 전액손실]")
+            print("수익률\t최대 낙폭\tSPY\tPASS")
+            print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.1f}%\t{r['SPY수익률%']:.2f}%\t"
+                  f"{'O' if r['수익률%'] > r['SPY수익률%'] else 'X'}")
+
 
 if __name__ == "__main__":
     main()
