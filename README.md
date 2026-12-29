@@ -39,7 +39,7 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | 범위 | A | Top 20 |
 | | B | Top 15 |
 | 편입 | A | 매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가. 종목 수 상한 없음 |
-| | B | 매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위. 매도 B + 매도 방식 B에서는 매도를 기다리는 종목 수만큼 상한을 넘겨 편입 |
+| | B | 매년 첫 거래일에 순위가 범위 안인 종목을 시총이 높은 순으로 빈자리만큼 추가. 종목 수 상한은 범위. 매도 방식 B에서는 매도를 기다리는 종목 수만큼 상한을 넘겨 편입 |
 | 매수 | A | 매주 첫 거래일에 계좌의 모든 종목에 균등 매수 |
 | | B | 매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 |
 | | C | 매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유) |
@@ -86,14 +86,14 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case26 | A | A | B | C | B | A |
 | case27 | A | A | C | C | B | A |
 | case28 | A | A | D | C | B | A |
-| case29 | A | B | A | C | A | A |
-| case30 | A | B | B | C | A | A |
-| case31 | A | B | C | C | A | A |
-| case32 | A | B | D | C | A | A |
-| case33 | A | B | A | C | B | A |
-| case34 | A | B | B | C | B | A |
-| case35 | A | B | C | C | B | A |
-| case36 | A | B | D | C | B | A |
+| case29 | A | A | A | C | A | B |
+| case30 | A | A | B | C | A | B |
+| case31 | A | A | C | C | A | B |
+| case32 | A | A | D | C | A | B |
+| case33 | A | A | A | C | B | B |
+| case34 | A | A | B | C | B | B |
+| case35 | A | A | C | C | B | B |
+| case36 | A | A | D | C | B | B |
 
 ### 비용
 
