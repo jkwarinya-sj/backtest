@@ -29,6 +29,7 @@ import pandas as pd
 TABLE = "data/top20_market_cap.csv"
 PRICES = "data/prices.pkl"
 WEEKLY = 50.0                                    # 매주 적립 금액 (달러)
+FMT = "{:.2f}".format                            # 화면 출력은 반올림해 소수점 둘째 자리까지
 PERIODS = [(1999, 2025), (2000, 2010), (2011, 2025)]
 
 # 거래소에서 사라진 날 (이날부터 0원). 월드컴 외에는 인수·합병이라 실제 주주는 현금이나 주식을 받았음
@@ -242,12 +243,12 @@ def main():
                     curve = pd.DataFrame({"누적투입": f.cumsum(), name: v, "SPY": sv})
         mine = pd.DataFrame([r for r in summary if r["case"] == name])
         print("\n[결과]\n" + mine[["기간", "폐지종목", "수익률%", "최대낙폭%", "낙폭저점", "시간가중%", "투입", "최종", "SPY대비배수"]]
-              .round({"수익률%": 1, "최대낙폭%": 1, "시간가중%": 1, "투입": 0, "최종": 0, "SPY대비배수": 2}).to_string(index=False))
+              .to_string(index=False, float_format=FMT))
         print("\n[같은 돈을 SPY 에 적립]\n" + mine[["기간", "SPY수익률%", "SPY최대낙폭%", "SPY시간가중%", "SPY최종"]]
-              .drop_duplicates("기간").round(1).to_string(index=False))
+              .drop_duplicates("기간").to_string(index=False, float_format=FMT))
         span = f"{PERIODS[0][0]}~{PERIODS[0][1]}, 폐지 종목 전액손실"
-        print(f"\n[연도별: {span}]\n{out.round(1).to_string()}")
-        print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).round(1).to_string(index=False)}")
+        print(f"\n[연도별: {span}]\n{out.to_string(float_format=FMT)}")
+        print(f"\n[마지막 날 평가금액 상위 10종목: {span}]\n{main_hold.head(10).to_string(index=False, float_format=FMT)}")
         out.round(2).to_csv(f"results/{name}_yearly.csv", encoding="utf-8-sig")
         curve.round(2).to_csv(f"results/{name}_equity.csv", encoding="utf-8-sig")
         main_hold.round(2).to_csv(f"results/{name}_holdings.csv", index=False, encoding="utf-8-sig")
@@ -266,7 +267,7 @@ def main():
         if r["기간"] == f"{first}~{last}" and r["폐지종목"] == "전액손실":
             print(f"\n[{r['case']} 요약: {r['기간']}, 폐지 종목 전액손실]")
             print("수익률\t최대 낙폭\tSPY\tPASS")
-            print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.1f}%\t{r['SPY수익률%']:.2f}%\t"
+            print(f"{r['수익률%']:.2f}%\t{r['최대낙폭%']:.2f}%\t{r['SPY수익률%']:.2f}%\t"
                   f"{'O' if r['수익률%'] > r['SPY수익률%'] else 'X'}")
 
 
