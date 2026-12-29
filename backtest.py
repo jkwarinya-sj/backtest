@@ -10,16 +10,18 @@
 공통
 - 매년 마지막 거래일 시가총액으로 순위를 정하고, 다음 해 말에 다시 정할 때까지 그대로 사용 (미래 정보 없음)
 - 매매는 종가. 소수점 매수 가능
-- 가격은 yfinance 수정주가 (분할 반영, 배당은 같은 종목에 재투자)
+- 가격은 yfinance 종가 (분할 반영)
+- 배당은 배당락일에 현금으로 받아 두었다가, 다음 매수일에 적립금 50달러와 합쳐 매수 규칙대로 사용 (SPY 도 같음)
 - 비교: 같은 날 같은 금액을 SPY 에 적립
 - 가격을 구할 수 없는 상장폐지 종목(DELISTED): 폐지일 전까지는 산 금액 그대로 평가하고, 폐지일에 0원 처리
   '폐지 종목 제외'는 이 종목들을 처음부터 편입하지 않은 참고 결과
 
 비용 (대략치. 아래 COST 에서 바꿀 수 있음. SPY 에도 똑같이 적용)
-- 살 때: 매매 수수료 + 환전 비용 / 배당: 미국 원천징수 15% 를 떼고 재투자
+- 살 때: 매매 수수료 + 환전 비용 (배당금으로 살 때는 이미 달러라 수수료만)
+- 배당: 미국 원천징수 15% 를 떼고 받음
 - 끝: 마지막 날 전부 팔아 수수료·환전 비용을 내고, 이익에서 250만원을 뺀 나머지에 양도세 22%
 - 넣지 않은 것: 환율 변동에 따른 손익, 금융소득종합과세, 상장폐지 손실의 공제, 매년 250만원 공제를 나눠 쓰는 절세
-- 하루 수익 차이가 15% 를 넘는 배당은 분사 등으로 보고 과세하지 않음
+- 주가의 15% 를 넘는 배당은 분사 등으로 보고 과세하지 않음
 
 지표
 - 수익률(IRR)   : 돈을 넣은 시점까지 따진 내 돈 기준 연수익률
@@ -33,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 TABLE = "data/top20_market_cap.csv"
-PRICES = "data/prices_raw.pkl"                   # 분할만 반영한 종가와 배당까지 반영한 종가
+PRICES = "data/prices_raw.pkl"                   # 분할만 반영한 종가와 배당까지 반영한 종가 (둘의 차이로 배당을 계산)
 WEEKLY = 50.0                                    # 매주 적립 금액 (달러)
 FMT = "{:.2f}".format                            # 화면 출력은 반올림해 소수점 둘째 자리까지
 PERIODS = [(1999, 2025), (2000, 2010), (2011, 2025)]
@@ -110,7 +112,7 @@ BUY = {"A": buy_a, "B": buy_b, "C": buy_c, "D": buy_d}
 
 # ---------------------------------------------------------------- 데이터
 def load_prices(table, refresh=False):
-    """{"세전": 배당 전액 재투자 가격, "세후": 배당세를 떼고 재투자한 가격, "배당": 하루 세후 배당수익률}"""
+    """{"종가": 분할 반영 종가, "배당률": 배당락일의 배당금 ÷ 전날 종가}"""
     import yfinance as yf
     tickers = sorted(set(table["ticker"]) - set(DELISTED)) + ["SPY"]
     start = f"{table['year'].min()}-12-01"
@@ -138,11 +140,14 @@ def load_prices(table, refresh=False):
 
 
 def price_set(close, adj):
-    up, total = close / close.shift(1), adj / adj.shift(1)
-    div = (total - up).where(lambda x: x > 1e-5, 0.0)              # 하루 배당수익률 (작은 값은 반올림 오차)
-    taxed = div.where(div <= 0.15, 0.0)
-    net = (total - taxed * COST["배당세"]).fillna(1.0).cumprod()   # 첫날 = 1
-    return {"세전": adj, "세후": net.where(adj.notna()), "배당": div - taxed * COST["배당세"]}
+    """Yahoo 수정주가는 배당락일에 (1 - 배당금 / 전날 종가) 를 곱해 만들므로, 거꾸로 풀어 배당률을 구함"""
+    rate = 1 - (close / close.shift(1)) / (adj / adj.shift(1))
+    return {"종가": close, "배당률": rate.where(rate > 1e-5, 0.0)}      # 아주 작은 값은 반올림 오차
+
+
+def after_tax(rate, cost):
+    """세금을 떼고 받는 배당률"""
+    return rate.where(rate > 0.15, rate * (1 - COST["배당세"])) if cost else rate
 
 
 # ---------------------------------------------------------------- 시뮬레이션
@@ -156,16 +161,16 @@ def deposits(days):
 
 def run(case, table, prices, first, last, skip_delisted=False, cost=False):
     """하루씩 진행. 돌려주는 값: 평가금액(적립 후), 적립금, 연말 기록, 종목별 최종 상태, 최종 금액"""
-    px = prices["세후" if cost else "세전"]
+    px = prices["종가"]
     px = px[(px.index.year >= first) & (px.index.year <= last)]
     days = px.index
     flow = deposits(days)
     names = [t for t in px.columns if t != "SPY"] + ([] if skip_delisted else list(DELISTED))
     col = {t: j for j, t in enumerate(names)}
     P = px.reindex(columns=names).to_numpy(copy=True)
-    V = prices["배당"].reindex(index=days, columns=names).fillna(0.0).to_numpy()
-    buy_cost = COST["수수료"] + COST["환전"] if cost else 0.0
-    basis = np.zeros(len(names))                     # 세금 계산용 취득가 (넣은 돈 + 재투자한 배당)
+    V = after_tax(prices["배당률"], cost).reindex(index=days, columns=names).fillna(0.0).to_numpy()
+    fee, fx = (COST["수수료"], COST["환전"]) if cost else (0.0, 0.0)
+    cash, received = 0.0, np.zeros(len(names))       # 아직 안 쓴 배당금, 종목별 받은 배당
     dead_from = {}
     for t, d in DELISTED.items():
         if t in col:
@@ -178,52 +183,63 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
     account, value, rows = set(), np.zeros(len(days)), []
     F, years, stamps = flow.to_numpy(), days.year.to_numpy(), days.to_numpy()
     for i in range(len(days)):
-        if cost and i > 0:
-            basis += units * np.nan_to_num(P[i - 1]) * V[i]
+        div = units * np.nan_to_num(P[i - 1]) * V[i] if i else np.zeros(len(names))      # 오늘 받은 배당 (다음 매수일부터 사용)
         for j in [j for j in account if j in dead_from and stamps[i] >= dead_from[j]]:   # 매도: 상장폐지
-            units[j] = basis[j] = 0.0
+            units[j] = 0.0
             account.remove(j)
         if i == 0 or years[i] != years[i - 1]:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
             account = ENTER[case["편입"]](account, new)
         if F[i] > 0:                                                                     # 매수
-            for j, money in BUY[case["매수"]](account, F[i], units * np.nan_to_num(P[i]), ranked[years[i]]).items():
+            spend, kept = F[i] + cash, (F[i] * (1 - fee - fx) + cash * (1 - fee)) / (F[i] + cash)
+            cash = 0.0
+            for j, money in BUY[case["매수"]](account, spend, units * np.nan_to_num(P[i]), ranked[years[i]]).items():
                 if not P[i, j] > 0:
                     raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
-                units[j] += money * (1 - buy_cost) / P[i, j]
+                units[j] += money * kept / P[i, j]
                 paid[j] += money
-                basis[j] += money
         held = np.flatnonzero(units)
         worth = units[held] * P[i, held]
-        value[i] = worth.sum()
+        cash += div.sum()
+        received += div
+        value[i] = worth.sum() + cash
         if i == len(days) - 1 or years[i + 1] != years[i]:
             k = int(worth.argmax())
             rows.append({"year": years[i], "계좌종목수": len(account), "최대종목": names[held[k]],
-                         "최대비중%": worth[k] / value[i] * 100, "상위5비중%": np.sort(worth)[-5:].sum() / value[i] * 100})
+                         "최대비중%": worth[k] / worth.sum() * 100, "상위5비중%": np.sort(worth)[-5:].sum() / worth.sum() * 100})
     last_px = np.where(units > 0, P[-1], 0.0)
-    hold = pd.DataFrame({"종목": names, "넣은돈": paid, "평가금액": units * last_px})
-    hold = hold[hold["넣은돈"] > 0].sort_values("평가금액", ascending=False)
+    hold = pd.DataFrame({"종목": names, "매수금액": paid, "평가금액": units * last_px, "받은배당": received})
+    hold = hold[hold["매수금액"] > 0].sort_values("평가금액", ascending=False)
     hold["비중%"] = hold["평가금액"] / hold["평가금액"].sum() * 100
-    hold["배수"] = hold["평가금액"] / hold["넣은돈"]
-    final = liquidate(value[-1], basis.sum()) if cost else value[-1]
+    hold["배수"] = hold["평가금액"] / hold["매수금액"]
+    final = liquidate(value[-1] - cash, cash, paid[units > 0].sum()) if cost else value[-1]
     return pd.Series(value, index=days), flow, pd.DataFrame(rows).set_index("year"), hold.reset_index(drop=True), final
 
 
-def liquidate(value, basis):
-    """마지막 날 전부 팔고 비용과 양도세를 낸 뒤 남는 돈"""
-    cash = value * (1 - COST["수수료"] - COST["환전"])
-    return cash - max(cash - basis - COST["양도세공제_원"] / COST["원달러"], 0.0) * COST["양도세"]
+def liquidate(stocks, cash, basis):
+    """마지막 날 전부 팔아 원화로 바꾸고 양도세를 낸 뒤 남는 돈. basis: 산 금액 (배당금으로 산 것 포함)"""
+    sold = stocks * (1 - COST["수수료"] - COST["환전"])
+    tax = max(sold - basis - COST["양도세공제_원"] / COST["원달러"], 0.0) * COST["양도세"]
+    return sold + cash * (1 - COST["환전"]) - tax
 
 
 def spy_run(prices, first, last, cost=False):
-    s = prices["세후" if cost else "세전"]["SPY"]
+    s = prices["종가"]["SPY"]
     s = s[(s.index.year >= first) & (s.index.year <= last)]
-    flow = deposits(s.index)
-    value = (flow * (1 - (COST["수수료"] + COST["환전"] if cost else 0.0)) / s).cumsum() * s
-    if not cost:
-        return value, flow, value.iloc[-1]
-    basis = flow.sum() + (value.shift(1) * prices["배당"]["SPY"].reindex(s.index)).iloc[1:].sum()
-    return value, flow, liquidate(value.iloc[-1], basis)
+    flow, p = deposits(s.index), s.to_numpy()
+    rate = after_tax(prices["배당률"]["SPY"], cost).reindex(s.index).fillna(0.0).to_numpy()
+    fee, fx = (COST["수수료"], COST["환전"]) if cost else (0.0, 0.0)
+    units = cash = paid = 0.0
+    value = np.zeros(len(p))
+    for i, f in enumerate(flow.to_numpy()):
+        div = units * p[i - 1] * rate[i] if i else 0.0
+        if f > 0:
+            units += (f * (1 - fee - fx) + cash * (1 - fee)) / p[i]
+            paid, cash = paid + f + cash, 0.0
+        cash += div
+        value[i] = units * p[i] + cash
+    final = liquidate(value[-1] - cash, cash, paid) if cost else value[-1]
+    return pd.Series(value, index=s.index), flow, final
 
 
 # ---------------------------------------------------------------- 지표
