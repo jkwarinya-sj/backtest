@@ -70,6 +70,12 @@ python backtest.py --refresh  # 가격을 새로 받아 실행
 | case12 | A | A | B | B | B | A |
 | case13 | A | A | C | B | B | A |
 | case14 | A | A | D | B | B | A |
+| case15 | A | A | C | B | A | B |
+| case16 | A | A | D | B | A | B |
+| case17 | A | A | A | B | B | B |
+| case18 | A | A | B | B | B | B |
+| case19 | A | A | C | B | B | B |
+| case20 | A | A | D | B | B | B |
 
 ### 비용
 
