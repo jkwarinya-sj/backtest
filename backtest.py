@@ -9,6 +9,7 @@
 
 공통
 - 매년 마지막 거래일 시가총액으로 순위를 정하고, 다음 해 말에 다시 정할 때까지 그대로 사용 (미래 정보 없음)
+- 매주 투입 기준금액: WEEKLY (50달러)
 - 매매는 종가. 소수점 매수 가능
 - 가격은 yfinance 종가 (분할 반영)
 - 배당은 배당락일에 현금으로 받고, 다음 매수일부터 현금 규칙대로 사용. 놀고 있는 현금의 이자는 없음
@@ -37,7 +38,7 @@ import pandas as pd
 
 TABLE = "data/top20_market_cap.csv"
 PRICES = "data/prices_raw.pkl"                   # 분할만 반영한 종가와 배당까지 반영한 종가 (둘의 차이로 배당을 계산)
-WEEKLY = 50.0                                    # 매주 적립 금액 (달러)
+WEEKLY = 50.0                                    # 매주 투입 기준금액 (달러)
 FMT = "{:.2f}".format                            # 화면 출력은 반올림해 소수점 둘째 자리까지
 PERIODS = [(1999, 2025), (2000, 2010), (2011, 2025)]
 
@@ -65,13 +66,13 @@ DELISTED = {
 RULES = {
     "범위": {"A": "Top 20", "B": "Top 15"},
     "편입": {"A": "매년 첫 거래일에 순위가 범위 안인 종목을 계좌에 추가 (이미 있는 종목은 유지)"},
-    "매수": {"A": "매주 첫 거래일에 50달러를 계좌의 모든 종목에 균등 매수",
-           "B": "매주 첫 거래일에 50달러를 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
-           "C": "매주 첫 거래일에 50달러를 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
-           "D": "매주 첫 거래일에 50달러를 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
+    "매수": {"A": "매주 첫 거래일에 계좌의 모든 종목에 균등 매수",
+           "B": "매주 첫 거래일에 계좌에서 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)",
+           "C": "매주 첫 거래일에 올해 순위가 범위 안인 종목에만 균등 매수 (밀려난 종목은 추가 매수 없이 보유)",
+           "D": "매주 첫 거래일에 올해 순위가 범위 안인 종목 중 평가금액이 가장 낮은 5종목에 균등 매수 (같으면 시총 순위가 높은 종목부터)"},
     "매도": {"A": "매도 없음 (상장폐지 시 폐지일에 전액 손실 처리하고 계좌에서 제거)"},
-    "현금": {"A": "매주 첫 거래일에 모인 현금을 전부 보유 종목에 균등 배분 (새 돈 50달러는 매수 조건대로)",
-           "B": "매주 사는 50달러를 모인 현금으로 먼저 채우고, 모자란 만큼만 새 돈을 넣음"},
+    "현금": {"A": "다음 매수일에 현금 전부를 새 돈 기준금액에 더해서 매수 조건대로 매수",
+           "B": "매주 기준금액 한도 안에서 현금을 먼저 쓰고, 모자란 만큼만 새 돈을 넣어 매수 조건대로 매수"},
 }
 TOP_N = {"A": 20, "B": 15}
 
@@ -112,12 +113,12 @@ def buy_d(account, money, worth, rank):
 BUY = {"A": buy_a, "B": buy_b, "C": buy_c, "D": buy_d}
 
 
-def fund(rule, cash, account):
-    """현금 규칙: (새 돈, 매수 규칙에 쓸 현금, 보유 종목에 균등 배분할 현금)"""
+def fund(rule, cash):
+    """현금 규칙: 이번 매수일에 쓸 (새 돈, 현금)"""
     if rule == "A":
-        return WEEKLY, 0.0, cash
+        return WEEKLY, cash
     used = min(cash, WEEKLY)
-    return WEEKLY - used, used, 0.0
+    return WEEKLY - used, used
 
 
 # 매도 A 는 상장폐지 처리뿐이라 run() 안에서 공통으로 처리
@@ -202,19 +203,15 @@ def run(case, table, prices, first, last, skip_delisted=False, cost=False):
         if i == 0 or years[i] != years[i - 1]:                                           # 편입
             new = {j for j in ranked[years[i]] if not (j in dead_from and stamps[i] >= dead_from[j])}
             account = ENTER[case["편입"]](account, new)
-        if buying[i]:                                                                    # 현금 배분 + 매수
-            new, used, spread = fund(case["현금"], cash, account)
-            cash -= used + spread
+        if buying[i]:                                                                    # 매수
+            new, used = fund(case["현금"], cash)
+            cash -= used
             flow[i] = new
             kept = (new * (1 - fee - fx) + used * (1 - fee)) / (new + used)              # 비용을 뺀 비율
-            orders = [(j, m, m * kept) for j, m in
-                      BUY[case["매수"]](account, new + used, units * np.nan_to_num(P[i]), ranked[years[i]]).items()]
-            if spread > 0:
-                orders += [(j, spread / len(account), spread / len(account) * (1 - fee)) for j in account]
-            for j, money, net in orders:
+            for j, money in BUY[case["매수"]](account, new + used, units * np.nan_to_num(P[i]), ranked[years[i]]).items():
                 if not P[i, j] > 0:
                     raise SystemExit(f"{days[i].date()} {names[j]} 가격 없음")
-                units[j] += net / P[i, j]
+                units[j] += money * kept / P[i, j]
                 paid[j] += money
         held = np.flatnonzero(units)
         worth = units[held] * P[i, held]
