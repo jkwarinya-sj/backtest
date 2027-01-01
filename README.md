@@ -18,7 +18,7 @@
 ## 검증
 
 ```bash
-pip install -U yfinance pandas
+pip install -r requirements.txt
 python check_top20.py
 ```
 
