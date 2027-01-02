@@ -30,9 +30,9 @@ def prices(table):
     return {k: v[v.index <= day] for k, v in px.items()}
 
 
-def fresh(case, table, px, year, cost):
+def fresh(case, table, px, year, cost, skip=False):
     """그해에 새로 시작한 계좌"""
-    v, f, _, _, end = b.run(case, table, px, year, year, False, cost)
+    v, f, _, _, end = b.run(case, table, px, year, year, skip, cost)
     s, s_end = b.spy_run(px, f, cost)
     mine, spy = b.stats(v, f, end), b.stats(s, f, s_end)
     return {"수익률": mine["irr"], "최대 낙폭": mine["mdd"], "SPY": spy["irr"], "SPY 낙폭": spy["mdd"],
