@@ -31,6 +31,7 @@ python backtest.py B          # 범위 B(Top 15) case 전체 (A: Top 20, C: Top 
 python backtest.py 289-432    # 번호 범위
 python backtest.py t1 t2      # 후보 이름으로 실행
 python year.py 2026           # 후보 t1~t5 의 한 해 성적
+python start.py              # 시작 연도를 바꿔 가며 5년, 10년 투자한 결과 비교
 python backtest.py --refresh  # 가격을 새로 받아 실행
 ```
 
