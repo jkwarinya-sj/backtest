@@ -6,7 +6,7 @@
 
 - 비용 반영. 기간이 끝나는 날 모두 팔아 세금까지 낸 수익률을 같은 돈을 넣은 SPY 와 비교
 - 상장폐지 종목은 전액손실로 계산하고, 폐지 종목을 뺀 결과도 함께 저장
-- 점수(10년 투자, 전액손실 기준): SPY 를 이긴 비율, 가장 크게 진 차이, 가장 컸던 낙폭의 순위를 더한 값 (작을수록 좋음)
+- 순위(10년 투자, 전액손실 기준): SPY 를 이긴 비율이 높은 순. 같으면 가장 큰 낙폭이 작은 순
 """
 import os
 import sys
@@ -50,9 +50,11 @@ def summarize(runs):
     return pd.DataFrame(rows)
 
 
-def score(t):
-    """세 항목의 순위 합. 같으면 평균 순위"""
-    return sum(t[k].round(2).rank(ascending=False) for k in ("이긴 비율", "가장 크게 짐", "가장 큰 낙폭"))
+def ranking(t):
+    """SPY 를 이긴 비율이 높은 순, 같으면 가장 큰 낙폭이 작은 순"""
+    t = t.assign(낙폭=t["가장 큰 낙폭"].round(2)).sort_values(["이긴 횟수", "낙폭"], ascending=False, kind="stable").drop(columns="낙폭")
+    t.insert(0, "순위", range(1, len(t) + 1))
+    return t
 
 
 def show(title, t):
@@ -60,7 +62,7 @@ def show(title, t):
     print("\t".join(t.columns))
     for r in t.to_dict("records"):
         print("\t".join(f"{r[k]:.0f}%" if k == "이긴 비율" else f"{r[k]:+.2f}%p" if k in ("차이 중앙값", "가장 크게 짐") else
-                        f"{r[k]:.2f}%" if k in ("수익률 최저", "가장 큰 낙폭") else f"{r[k]:.1f}" if k == "점수" else str(r[k]) for k in t.columns))
+                        f"{r[k]:.2f}%" if k in ("수익률 최저", "가장 큰 낙폭") else str(r[k]) for k in t.columns))
 
 
 def main():
@@ -94,15 +96,10 @@ def main():
             save.append(t.assign(투자기간=n, 폐지종목=mode))
     pd.concat(save).round(2).to_csv("results/start_summary.csv", index=False, encoding="utf-8-sig")
 
-    t = main_table.copy()
-    t["점수"] = t.groupby("범위", group_keys=False)[t.columns.tolist()].apply(score)
-    t = t.sort_values(["범위", "점수", "차이 중앙값"], ascending=[True, True, False])
-    keep = ["case", "범위", "점수", "이긴 비율", "차이 중앙값", "가장 크게 짐", "가장 큰 낙폭"]
-    show("범위 안에서 비교: 점수가 작을수록 좋음", t[keep])
-    best = t.drop_duplicates("범위").copy()
-    if len(best) > 1:
-        best["점수"] = score(best)
-        show("범위별 1위끼리 비교", best.sort_values(["점수", "차이 중앙값"], ascending=[True, False])[keep])
+    keep = ["순위", "case", "범위", "이긴 횟수", "이긴 비율", "가장 큰 낙폭", "차이 중앙값", "가장 크게 짐"]
+    t = ranking(main_table)
+    show("전체 순위: 10년 투자에서 SPY 를 이긴 비율, 같으면 낙폭이 작은 순", t[keep])
+    show("범위마다 1개씩 남긴 순위", ranking(t.drop(columns="순위").drop_duplicates("범위"))[keep])
     print("\n저장: results/start_runs.csv, results/start_summary.csv")
 
 
