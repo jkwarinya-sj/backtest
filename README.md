@@ -30,7 +30,7 @@ python backtest.py case1      # 하나만
 python backtest.py B          # 범위 B(Top 15) case 전체 (A: Top 20, C: Top 10, D: Top 5, E: Top 3, F: Top 7)
 python backtest.py 289-432    # 번호 범위
 python backtest.py t1 t2      # 후보 이름으로 실행
-python year.py 2026           # 후보 t1~t5 의 한 해 성적
+python year.py 2026           # 최종 후보 9개의 한 해 성적
 python start.py              # 시험 A: 시작 연도를 바꿔 가며 5년, 10년 투자한 결과 비교
 python yearly.py             # 시험 B: 1999~2025년을 1년씩 끊어 SPY 를 이긴 횟수 비교
 python backtest.py --refresh  # 가격을 새로 받아 실행
